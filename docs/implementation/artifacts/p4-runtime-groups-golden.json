@@ -1,0 +1,184 @@
+[
+  {
+    "displayName" : "CPU Hog",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 7,
+      "footprintBytes" : 52011000,
+      "residentBytes" : 31005500
+    },
+    "explanation" : "Grouped by working directory fallback at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/cpu-hog.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/cpu-hog",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 7,
+      "footprintBytes" : 52011000,
+      "residentBytes" : 31005500
+    },
+    "memberStableKeys" : [
+      "2011-1800000040000000"
+    ],
+    "rootStableKey" : "2011-1800000040000000"
+  },
+  {
+    "displayName" : "Gradle Daemon",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 3.5,
+      "footprintBytes" : 52003000,
+      "residentBytes" : 31001500
+    },
+    "explanation" : "Grouped by project root inferred from settings.gradle.kts at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/gradle-daemon.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/gradle-daemon",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 3.5,
+      "footprintBytes" : 52003000,
+      "residentBytes" : 31001500
+    },
+    "memberStableKeys" : [
+      "2003-1800000010000000"
+    ],
+    "rootStableKey" : "2003-1800000010000000"
+  },
+  {
+    "displayName" : "Java Jar",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 21,
+      "footprintBytes" : 52001000,
+      "residentBytes" : 31000500
+    },
+    "explanation" : "Grouped by working directory fallback at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/java-jar.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/java-jar",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 21,
+      "footprintBytes" : 52001000,
+      "residentBytes" : 31000500
+    },
+    "memberStableKeys" : [
+      "2001-1800000000000000"
+    ],
+    "rootStableKey" : "2001-1800000000000000"
+  },
+  {
+    "displayName" : "Java Main",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 0,
+      "footprintBytes" : 52002000,
+      "residentBytes" : 31001000
+    },
+    "explanation" : "Grouped by working directory fallback at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/java-main.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/java-main",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 0,
+      "footprintBytes" : 52002000,
+      "residentBytes" : 31001000
+    },
+    "memberStableKeys" : [
+      "2002-1800000005000000"
+    ],
+    "rootStableKey" : "2002-1800000005000000"
+  },
+  {
+    "displayName" : "Memory Hog",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 3.5,
+      "footprintBytes" : 52010000,
+      "residentBytes" : 31005000
+    },
+    "explanation" : "Grouped by working directory fallback at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/memory-hog.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/memory-hog",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 3.5,
+      "footprintBytes" : 52010000,
+      "residentBytes" : 31005000
+    },
+    "memberStableKeys" : [
+      "2010-1800000035000000"
+    ],
+    "rootStableKey" : "2010-1800000035000000"
+  },
+  {
+    "displayName" : "Node Script",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 10.5,
+      "footprintBytes" : 52005000,
+      "residentBytes" : 31002500
+    },
+    "explanation" : "Grouped by project root inferred from package.json at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/node-script.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/node-script",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 10.5,
+      "footprintBytes" : 52005000,
+      "residentBytes" : 31002500
+    },
+    "memberStableKeys" : [
+      "2005-1800000020000000"
+    ],
+    "rootStableKey" : "2005-1800000020000000"
+  },
+  {
+    "displayName" : "NPM Dev",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 14,
+      "footprintBytes" : 52006000,
+      "residentBytes" : 31003000
+    },
+    "explanation" : "Grouped by project root inferred from package.json at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/npm-dev.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/npm-dev",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 31.5,
+      "footprintBytes" : 104013000,
+      "residentBytes" : 62006500
+    },
+    "memberStableKeys" : [
+      "2006-1800000025000000",
+      "2007-1800000026000000"
+    ],
+    "rootStableKey" : "2006-1800000025000000"
+  },
+  {
+    "displayName" : "PNPM Repo",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 21,
+      "footprintBytes" : 52008000,
+      "residentBytes" : 31004000
+    },
+    "explanation" : "Grouped by project root inferred from package.json at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/pnpm-repo.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/pnpm-repo",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 21,
+      "footprintBytes" : 104017000,
+      "residentBytes" : 62008500
+    },
+    "memberStableKeys" : [
+      "2008-1800000030000000",
+      "2009-1800000031000000"
+    ],
+    "rootStableKey" : "2008-1800000030000000"
+  },
+  {
+    "displayName" : "Spring Boot",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 7,
+      "footprintBytes" : 52004000,
+      "residentBytes" : 31002000
+    },
+    "explanation" : "Grouped by project root inferred from settings.gradle.kts at \/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/spring-boot.",
+    "groupId" : "runtime:projectRoot:\/Users\/eli\/projects\/dev-monitor\/MonitorFixtures\/fixtures\/spring-boot",
+    "groupKind" : "runtime",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 7,
+      "footprintBytes" : 52004000,
+      "residentBytes" : 31002000
+    },
+    "memberStableKeys" : [
+      "2004-1800000015000000"
+    ],
+    "rootStableKey" : "2004-1800000015000000"
+  }
+]

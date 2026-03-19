@@ -1,0 +1,8 @@
+{
+  "name": "dev-monitor-node-script",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs"
+  }
+}

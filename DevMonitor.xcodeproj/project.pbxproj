@@ -1,0 +1,965 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1B5BC046317FCA30F8EED3AC /* MonitorBridgeC.c in Sources */ = {isa = PBXBuildFile; fileRef = 696593003ED55CB317A21516 /* MonitorBridgeC.c */; };
+		1E623CF4785F6C177F87A5E0 /* MonitorSkeletonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CA78AEA38A9F89521AA23C /* MonitorSkeletonTests.swift */; };
+		29BA1DC5441701781DFEBDA1 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9411B87EED8CE62D6CD499 /* main.swift */; };
+		2C2E808AF05F32373CFAE6C1 /* libMonitorBridge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EB89776DE12BE8601D7C360 /* libMonitorBridge.a */; };
+		2F84D8CB8B43932621C6C1EE /* ProcessBridgeSampler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48075303FE125540701C3CDE /* ProcessBridgeSampler.swift */; };
+		319D316F6C9CFBD6025FA51B /* MonitorFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A0FA532F198523A3C33150 /* MonitorFixtures.swift */; };
+		447951521E033B7FA2152FAA /* PlaceholderWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DC32A6DE5FAA09A383544D7 /* PlaceholderWindowController.swift */; };
+		4879EE1E45D3625516D69CA9 /* MonitorBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA3C8961A0241D4665497FE /* MonitorBridge.swift */; };
+		496B808C94E029D4DFE5969A /* libMonitorFixtures.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 9F9D2643A66F382F32136A74 /* libMonitorFixtures.a */; };
+		50EDF5524EB8E4C08B105E5F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECB038903F04294A52C1A13 /* AppDelegate.swift */; };
+		520C568181AABEBACB8C7083 /* MonitorCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11EDC55E847E889BD290803C /* MonitorCore.swift */; };
+		6753C8F1AF96FF2132E073A5 /* MonitorBridgeCollectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4246009DB965289DD6DCFAC6 /* MonitorBridgeCollectionTests.swift */; };
+		82E0731108C49B0BE1A90BC4 /* PlaceholderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 868EB84F29BD3A9823294AD5 /* PlaceholderViewController.swift */; };
+		8540643C8DFF2DDED0356379 /* WorkspaceAppMetadataCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF95B252BFF122352D31E5E6 /* WorkspaceAppMetadataCacheTests.swift */; };
+		8E2121599F02457C01C1983F /* libMonitorBridge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EB89776DE12BE8601D7C360 /* libMonitorBridge.a */; };
+		994C3926EEDB43E26391B89E /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64C997E1B76907B681002C32 /* Cocoa.framework */; };
+		9CC760F247B3B0541C116B1C /* MonitorSnapshotBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEB71A16BF66D7368945780 /* MonitorSnapshotBuilderTests.swift */; };
+		B18CE958948A292F3FA9D7B6 /* libMonitorCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EBA199D7F4C8A9CF62157D3 /* libMonitorCore.a */; };
+		C43D86122502EEF2BDA6EE64 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64C997E1B76907B681002C32 /* Cocoa.framework */; };
+		C5617370B44B6B19BD26F723 /* libMonitorCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EBA199D7F4C8A9CF62157D3 /* libMonitorCore.a */; };
+		EEF76002C15630A1E9A4ED99 /* ProcessBridgeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CCBE63B3D28D610C852AE09 /* ProcessBridgeModels.swift */; };
+		F8A2377A5F6E60AD5C09D61D /* libMonitorFixtures.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 9F9D2643A66F382F32136A74 /* libMonitorFixtures.a */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		05108C258B1A184598FD56CC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC5795A688D6498D40DB9A6E;
+			remoteInfo = MonitorCore;
+		};
+		1AA3B764C6CEEEC895DA1E44 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC5795A688D6498D40DB9A6E;
+			remoteInfo = MonitorCore;
+		};
+		697D317E52ACB62C27F41032 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2910E868F61BC18D1EE8EB18;
+			remoteInfo = MonitorApp;
+		};
+		A40C2E4DAC801F66278EA11F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A8A0DD235FC750ADD8DBF946;
+			remoteInfo = MonitorBridge;
+		};
+		AF0CB71A970E1CB0F675F139 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC5795A688D6498D40DB9A6E;
+			remoteInfo = MonitorCore;
+		};
+		C3D4E3A754ADFEFB0117ACD9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A8A0DD235FC750ADD8DBF946;
+			remoteInfo = MonitorBridge;
+		};
+		C7990F4F70EF2134CECF124D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC5795A688D6498D40DB9A6E;
+			remoteInfo = MonitorCore;
+		};
+		C9BFE44A113860F7B13F55C3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AF7DDD1C0ABDEAA696D08AC0;
+			remoteInfo = MonitorFixtures;
+		};
+		F1277F4871513001D28BEC36 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87DF64E64A74B212648698F3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AF7DDD1C0ABDEAA696D08AC0;
+			remoteInfo = MonitorFixtures;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		03A69BC4B2A79BA83A2DB83B /* MonitorApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MonitorApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0CCBE63B3D28D610C852AE09 /* ProcessBridgeModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProcessBridgeModels.swift; sourceTree = "<group>"; };
+		11EDC55E847E889BD290803C /* MonitorCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorCore.swift; sourceTree = "<group>"; };
+		1D6A2395A914CB8A4C8196D9 /* MonitorTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MonitorTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2ECB038903F04294A52C1A13 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		31539F6FF2F6EBE359F729DE /* MonitorBridge-Bridging-Header.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "MonitorBridge-Bridging-Header.h"; sourceTree = "<group>"; };
+		3F9411B87EED8CE62D6CD499 /* main.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		4246009DB965289DD6DCFAC6 /* MonitorBridgeCollectionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorBridgeCollectionTests.swift; sourceTree = "<group>"; };
+		48075303FE125540701C3CDE /* ProcessBridgeSampler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProcessBridgeSampler.swift; sourceTree = "<group>"; };
+		4DC32A6DE5FAA09A383544D7 /* PlaceholderWindowController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlaceholderWindowController.swift; sourceTree = "<group>"; };
+		5EBA199D7F4C8A9CF62157D3 /* libMonitorCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMonitorCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		64C997E1B76907B681002C32 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
+		696593003ED55CB317A21516 /* MonitorBridgeC.c */ = {isa = PBXFileReference; includeInIndex = 1; path = MonitorBridgeC.c; sourceTree = "<group>"; };
+		77621993A12C8363F1C1D956 /* MonitorBridgeC.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = MonitorBridgeC.h; sourceTree = "<group>"; };
+		7EB89776DE12BE8601D7C360 /* libMonitorBridge.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMonitorBridge.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		868EB84F29BD3A9823294AD5 /* PlaceholderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlaceholderViewController.swift; sourceTree = "<group>"; };
+		9F9D2643A66F382F32136A74 /* libMonitorFixtures.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMonitorFixtures.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5CA78AEA38A9F89521AA23C /* MonitorSkeletonTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorSkeletonTests.swift; sourceTree = "<group>"; };
+		AAEB71A16BF66D7368945780 /* MonitorSnapshotBuilderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorSnapshotBuilderTests.swift; sourceTree = "<group>"; };
+		AF95B252BFF122352D31E5E6 /* WorkspaceAppMetadataCacheTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkspaceAppMetadataCacheTests.swift; sourceTree = "<group>"; };
+		D3A0FA532F198523A3C33150 /* MonitorFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorFixtures.swift; sourceTree = "<group>"; };
+		DDA3C8961A0241D4665497FE /* MonitorBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorBridge.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		05A5F84AB0A48237EA39C975 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				994C3926EEDB43E26391B89E /* Cocoa.framework in Frameworks */,
+				C5617370B44B6B19BD26F723 /* libMonitorCore.a in Frameworks */,
+				8E2121599F02457C01C1983F /* libMonitorBridge.a in Frameworks */,
+				F8A2377A5F6E60AD5C09D61D /* libMonitorFixtures.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3E6CF51660909854B8BD943E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BC2365B7F1148E03C05CF194 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C43D86122502EEF2BDA6EE64 /* Cocoa.framework in Frameworks */,
+				B18CE958948A292F3FA9D7B6 /* libMonitorCore.a in Frameworks */,
+				2C2E808AF05F32373CFAE6C1 /* libMonitorBridge.a in Frameworks */,
+				496B808C94E029D4DFE5969A /* libMonitorFixtures.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E1985DF4E424EA9FA1374CB8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ECA44AF67B2CED7D0D9AEC24 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0B14EC83B42C828C2BF6C3C4 /* MonitorFixtures */ = {
+			isa = PBXGroup;
+			children = (
+				D3A0FA532F198523A3C33150 /* MonitorFixtures.swift */,
+			);
+			name = MonitorFixtures;
+			path = MonitorFixtures;
+			sourceTree = "<group>";
+		};
+		4CA6F091398C952244B1147C /* OS X */ = {
+			isa = PBXGroup;
+			children = (
+				64C997E1B76907B681002C32 /* Cocoa.framework */,
+			);
+			name = "OS X";
+			sourceTree = "<group>";
+		};
+		4FE5EA0D177BE340700C72A2 /* MonitorBridge */ = {
+			isa = PBXGroup;
+			children = (
+				31539F6FF2F6EBE359F729DE /* MonitorBridge-Bridging-Header.h */,
+				77621993A12C8363F1C1D956 /* MonitorBridgeC.h */,
+				DDA3C8961A0241D4665497FE /* MonitorBridge.swift */,
+				696593003ED55CB317A21516 /* MonitorBridgeC.c */,
+				0CCBE63B3D28D610C852AE09 /* ProcessBridgeModels.swift */,
+				48075303FE125540701C3CDE /* ProcessBridgeSampler.swift */,
+			);
+			name = MonitorBridge;
+			path = MonitorBridge;
+			sourceTree = "<group>";
+		};
+		5611A0D88D569E4BCF591A78 /* MonitorCore */ = {
+			isa = PBXGroup;
+			children = (
+				11EDC55E847E889BD290803C /* MonitorCore.swift */,
+			);
+			name = MonitorCore;
+			path = MonitorCore;
+			sourceTree = "<group>";
+		};
+		5E51C5C1BD4938E0B5AC1795 = {
+			isa = PBXGroup;
+			children = (
+				86732948ABF24902AD1315D2 /* Products */,
+				872CBD9B7DB0617DFA6935D4 /* Frameworks */,
+				EBE21547EAB391AC8CF19762 /* Sources */,
+				97425534A5D2B9B15173E9FE /* Tests */,
+			);
+			sourceTree = "<group>";
+		};
+		86732948ABF24902AD1315D2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5EBA199D7F4C8A9CF62157D3 /* libMonitorCore.a */,
+				7EB89776DE12BE8601D7C360 /* libMonitorBridge.a */,
+				9F9D2643A66F382F32136A74 /* libMonitorFixtures.a */,
+				03A69BC4B2A79BA83A2DB83B /* MonitorApp.app */,
+				1D6A2395A914CB8A4C8196D9 /* MonitorTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		872CBD9B7DB0617DFA6935D4 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				4CA6F091398C952244B1147C /* OS X */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		97425534A5D2B9B15173E9FE /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				C5210122C707B3B11E49AD2B /* MonitorTests */,
+			);
+			name = Tests;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		C5210122C707B3B11E49AD2B /* MonitorTests */ = {
+			isa = PBXGroup;
+			children = (
+				A5CA78AEA38A9F89521AA23C /* MonitorSkeletonTests.swift */,
+				4246009DB965289DD6DCFAC6 /* MonitorBridgeCollectionTests.swift */,
+				AF95B252BFF122352D31E5E6 /* WorkspaceAppMetadataCacheTests.swift */,
+				AAEB71A16BF66D7368945780 /* MonitorSnapshotBuilderTests.swift */,
+			);
+			name = MonitorTests;
+			path = MonitorTests;
+			sourceTree = "<group>";
+		};
+		CB951835110F9C1124040E0A /* MonitorApp */ = {
+			isa = PBXGroup;
+			children = (
+				3F9411B87EED8CE62D6CD499 /* main.swift */,
+				2ECB038903F04294A52C1A13 /* AppDelegate.swift */,
+				4DC32A6DE5FAA09A383544D7 /* PlaceholderWindowController.swift */,
+				868EB84F29BD3A9823294AD5 /* PlaceholderViewController.swift */,
+			);
+			name = MonitorApp;
+			path = MonitorApp;
+			sourceTree = "<group>";
+		};
+		EBE21547EAB391AC8CF19762 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				5611A0D88D569E4BCF591A78 /* MonitorCore */,
+				4FE5EA0D177BE340700C72A2 /* MonitorBridge */,
+				0B14EC83B42C828C2BF6C3C4 /* MonitorFixtures */,
+				CB951835110F9C1124040E0A /* MonitorApp */,
+			);
+			name = Sources;
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXHeadersBuildPhase section */
+		3EFA5167C932CDF55C8F30A2 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		918A1893CC68681F5CA836BB /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DB8F2F0ACF77A42478A5BC3E /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXHeadersBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		2910E868F61BC18D1EE8EB18 /* MonitorApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3EEF2F20CB578244CB710464 /* Build configuration list for PBXNativeTarget "MonitorApp" */;
+			buildPhases = (
+				3F55578F27710D89566CB4FD /* Sources */,
+				BC2365B7F1148E03C05CF194 /* Frameworks */,
+				222E6846A508C4C9A1C0EF4A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				94B2849D8A3B0A9636E055AD /* PBXTargetDependency */,
+				A3149ECBD17437833ACCBD3D /* PBXTargetDependency */,
+				271C62052C4B3482DD886757 /* PBXTargetDependency */,
+			);
+			name = MonitorApp;
+			productName = MonitorApp;
+			productReference = 03A69BC4B2A79BA83A2DB83B /* MonitorApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A8A0DD235FC750ADD8DBF946 /* MonitorBridge */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C44DB6D7AEE49F7E086DDF98 /* Build configuration list for PBXNativeTarget "MonitorBridge" */;
+			buildPhases = (
+				918A1893CC68681F5CA836BB /* Headers */,
+				C3A5F5939F423341F24743F2 /* Sources */,
+				E1985DF4E424EA9FA1374CB8 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				08C9C6BC555C706B62B6023E /* PBXTargetDependency */,
+			);
+			name = MonitorBridge;
+			productName = MonitorBridge;
+			productReference = 7EB89776DE12BE8601D7C360 /* libMonitorBridge.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		AC5795A688D6498D40DB9A6E /* MonitorCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 538E0DAB8421F5148D1FCDC6 /* Build configuration list for PBXNativeTarget "MonitorCore" */;
+			buildPhases = (
+				3EFA5167C932CDF55C8F30A2 /* Headers */,
+				59F1EA3BD21DBBF001B46316 /* Sources */,
+				3E6CF51660909854B8BD943E /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MonitorCore;
+			productName = MonitorCore;
+			productReference = 5EBA199D7F4C8A9CF62157D3 /* libMonitorCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		AF7DDD1C0ABDEAA696D08AC0 /* MonitorFixtures */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DD8823AC49A7B1A02BAF6A68 /* Build configuration list for PBXNativeTarget "MonitorFixtures" */;
+			buildPhases = (
+				DB8F2F0ACF77A42478A5BC3E /* Headers */,
+				8AB9FAF5CDA55290FE4BD855 /* Sources */,
+				ECA44AF67B2CED7D0D9AEC24 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5A709E26BDF7E728101EF99F /* PBXTargetDependency */,
+			);
+			name = MonitorFixtures;
+			productName = MonitorFixtures;
+			productReference = 9F9D2643A66F382F32136A74 /* libMonitorFixtures.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		FBEA4FE8D6A57312E558EC7B /* MonitorTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2BC81BE61291C7D7E226825E /* Build configuration list for PBXNativeTarget "MonitorTests" */;
+			buildPhases = (
+				A668685CA5947B8C513BBCDE /* Sources */,
+				05A5F84AB0A48237EA39C975 /* Frameworks */,
+				5877AD382CA7CF3F20090F7B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7786AF2CC7E0125ED62825A5 /* PBXTargetDependency */,
+				DE27663AB62497373D873897 /* PBXTargetDependency */,
+				8EF3323F413BBF9CFCCB2CE2 /* PBXTargetDependency */,
+				69EA8BC62184CC5174737864 /* PBXTargetDependency */,
+			);
+			name = MonitorTests;
+			productName = MonitorTests;
+			productReference = 1D6A2395A914CB8A4C8196D9 /* MonitorTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		87DF64E64A74B212648698F3 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = CD51500BB62ED7EB8324D65C /* Build configuration list for PBXProject "DevMonitor" */;
+			compatibilityVersion = "Xcode 26.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 5E51C5C1BD4938E0B5AC1795;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86732948ABF24902AD1315D2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AC5795A688D6498D40DB9A6E /* MonitorCore */,
+				A8A0DD235FC750ADD8DBF946 /* MonitorBridge */,
+				AF7DDD1C0ABDEAA696D08AC0 /* MonitorFixtures */,
+				2910E868F61BC18D1EE8EB18 /* MonitorApp */,
+				FBEA4FE8D6A57312E558EC7B /* MonitorTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		222E6846A508C4C9A1C0EF4A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5877AD382CA7CF3F20090F7B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3F55578F27710D89566CB4FD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				29BA1DC5441701781DFEBDA1 /* main.swift in Sources */,
+				50EDF5524EB8E4C08B105E5F /* AppDelegate.swift in Sources */,
+				447951521E033B7FA2152FAA /* PlaceholderWindowController.swift in Sources */,
+				82E0731108C49B0BE1A90BC4 /* PlaceholderViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59F1EA3BD21DBBF001B46316 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				520C568181AABEBACB8C7083 /* MonitorCore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8AB9FAF5CDA55290FE4BD855 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				319D316F6C9CFBD6025FA51B /* MonitorFixtures.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A668685CA5947B8C513BBCDE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1E623CF4785F6C177F87A5E0 /* MonitorSkeletonTests.swift in Sources */,
+				6753C8F1AF96FF2132E073A5 /* MonitorBridgeCollectionTests.swift in Sources */,
+				8540643C8DFF2DDED0356379 /* WorkspaceAppMetadataCacheTests.swift in Sources */,
+				9CC760F247B3B0541C116B1C /* MonitorSnapshotBuilderTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C3A5F5939F423341F24743F2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4879EE1E45D3625516D69CA9 /* MonitorBridge.swift in Sources */,
+				1B5BC046317FCA30F8EED3AC /* MonitorBridgeC.c in Sources */,
+				EEF76002C15630A1E9A4ED99 /* ProcessBridgeModels.swift in Sources */,
+				2F84D8CB8B43932621C6C1EE /* ProcessBridgeSampler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		08C9C6BC555C706B62B6023E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorCore;
+			target = AC5795A688D6498D40DB9A6E /* MonitorCore */;
+			targetProxy = 1AA3B764C6CEEEC895DA1E44 /* PBXContainerItemProxy */;
+		};
+		271C62052C4B3482DD886757 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorFixtures;
+			target = AF7DDD1C0ABDEAA696D08AC0 /* MonitorFixtures */;
+			targetProxy = F1277F4871513001D28BEC36 /* PBXContainerItemProxy */;
+		};
+		5A709E26BDF7E728101EF99F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorCore;
+			target = AC5795A688D6498D40DB9A6E /* MonitorCore */;
+			targetProxy = AF0CB71A970E1CB0F675F139 /* PBXContainerItemProxy */;
+		};
+		69EA8BC62184CC5174737864 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorApp;
+			target = 2910E868F61BC18D1EE8EB18 /* MonitorApp */;
+			targetProxy = 697D317E52ACB62C27F41032 /* PBXContainerItemProxy */;
+		};
+		7786AF2CC7E0125ED62825A5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorCore;
+			target = AC5795A688D6498D40DB9A6E /* MonitorCore */;
+			targetProxy = C7990F4F70EF2134CECF124D /* PBXContainerItemProxy */;
+		};
+		8EF3323F413BBF9CFCCB2CE2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorFixtures;
+			target = AF7DDD1C0ABDEAA696D08AC0 /* MonitorFixtures */;
+			targetProxy = C9BFE44A113860F7B13F55C3 /* PBXContainerItemProxy */;
+		};
+		94B2849D8A3B0A9636E055AD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorCore;
+			target = AC5795A688D6498D40DB9A6E /* MonitorCore */;
+			targetProxy = 05108C258B1A184598FD56CC /* PBXContainerItemProxy */;
+		};
+		A3149ECBD17437833ACCBD3D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorBridge;
+			target = A8A0DD235FC750ADD8DBF946 /* MonitorBridge */;
+			targetProxy = C3D4E3A754ADFEFB0117ACD9 /* PBXContainerItemProxy */;
+		};
+		DE27663AB62497373D873897 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MonitorBridge;
+			target = A8A0DD235FC750ADD8DBF946 /* MonitorBridge */;
+			targetProxy = A40C2E4DAC801F66278EA11F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2A1044003327F90EEF999012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.bridge;
+				PRODUCT_NAME = MonitorBridge;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "$(PROJECT_DIR)/Sources/MonitorBridge/MonitorBridge-Bridging-Header.h";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		2DE0F63CD3DF910353E4CA9D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.fixtures;
+				PRODUCT_NAME = MonitorFixtures;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		42F798CBFAE1E51AE7E6762A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(BUILT_PRODUCTS_DIR)/MonitorApp.app/Contents/MacOS/MonitorApp";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.tests;
+				PRODUCT_NAME = MonitorTests;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MonitorApp.app/Contents/MacOS/MonitorApp";
+			};
+			name = Release;
+		};
+		4EB8EE07CBD42D35660B8676 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.bridge;
+				PRODUCT_NAME = MonitorBridge;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "$(PROJECT_DIR)/Sources/MonitorBridge/MonitorBridge-Bridging-Header.h";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		58D41DE3467AF9E15FA2922C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		58F4463391953311E98C282B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUNDLE_LOADER = "$(BUILT_PRODUCTS_DIR)/MonitorApp.app/Contents/MacOS/MonitorApp";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.tests;
+				PRODUCT_NAME = MonitorTests;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MonitorApp.app/Contents/MacOS/MonitorApp";
+			};
+			name = Debug;
+		};
+		9D83278019B5ECBCA42B7433 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.core;
+				PRODUCT_NAME = MonitorCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A347E9C2A21065D91EADB254 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Dev Monitor";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor;
+				PRODUCT_NAME = MonitorApp;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		AB069CF182A8187D334DFD91 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.fixtures;
+				PRODUCT_NAME = MonitorFixtures;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		AE54F96A45F465C7B8FB65B4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				EXECUTABLE_PREFIX = lib;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor.core;
+				PRODUCT_NAME = MonitorCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		E0121E42A4F3879B77C4DCF7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Dev Monitor";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = NO;
+				PRODUCT_BUNDLE_IDENTIFIER = com.eli.devmonitor;
+				PRODUCT_NAME = MonitorApp;
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		E79ED154F2F8FE5F3E4EA3FA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2BC81BE61291C7D7E226825E /* Build configuration list for PBXNativeTarget "MonitorTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				42F798CBFAE1E51AE7E6762A /* Release */,
+				58F4463391953311E98C282B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3EEF2F20CB578244CB710464 /* Build configuration list for PBXNativeTarget "MonitorApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E0121E42A4F3879B77C4DCF7 /* Release */,
+				A347E9C2A21065D91EADB254 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		538E0DAB8421F5148D1FCDC6 /* Build configuration list for PBXNativeTarget "MonitorCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE54F96A45F465C7B8FB65B4 /* Release */,
+				9D83278019B5ECBCA42B7433 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C44DB6D7AEE49F7E086DDF98 /* Build configuration list for PBXNativeTarget "MonitorBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4EB8EE07CBD42D35660B8676 /* Release */,
+				2A1044003327F90EEF999012 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CD51500BB62ED7EB8324D65C /* Build configuration list for PBXProject "DevMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E79ED154F2F8FE5F3E4EA3FA /* Debug */,
+				58D41DE3467AF9E15FA2922C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DD8823AC49A7B1A02BAF6A68 /* Build configuration list for PBXNativeTarget "MonitorFixtures" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2DE0F63CD3DF910353E4CA9D /* Release */,
+				AB069CF182A8187D334DFD91 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 87DF64E64A74B212648698F3 /* Project object */;
+}

@@ -1,0 +1,59 @@
+[
+  {
+    "displayName" : "Dev Monitor",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 1.2,
+      "cpuSystemTime" : 4.1,
+      "cpuUserTime" : 12.5,
+      "fdCount" : 41,
+      "footprintBytes" : 178257920,
+      "residentBytes" : 145000000,
+      "threadCount" : 18,
+      "virtualBytes" : 490000000
+    },
+    "groupId" : "application:bundle-id:com.eli.devmonitor",
+    "groupKind" : "application",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 1.4,
+      "cpuSystemTime" : 4.8,
+      "cpuUserTime" : 16.3,
+      "fdCount" : 49,
+      "footprintBytes" : 200278016,
+      "residentBytes" : 163900000,
+      "threadCount" : 22,
+      "virtualBytes" : 490000000
+    },
+    "memberStableKeys" : [
+      "1001-1700000000000000",
+      "1003-1700000008000000"
+    ],
+    "rootStableKey" : "1001-1700000000000000"
+  },
+  {
+    "displayName" : "swift",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 0.4,
+      "cpuSystemTime" : 1,
+      "cpuUserTime" : 7.2,
+      "fdCount" : 12,
+      "footprintBytes" : 34603008,
+      "residentBytes" : 28000000,
+      "threadCount" : 6
+    },
+    "groupId" : "application:singleton:1002-1700000004000000",
+    "groupKind" : "application",
+    "inclusiveMetrics" : {
+      "cpuPercent" : 0.4,
+      "cpuSystemTime" : 1,
+      "cpuUserTime" : 7.2,
+      "fdCount" : 12,
+      "footprintBytes" : 34603008,
+      "residentBytes" : 28000000,
+      "threadCount" : 6
+    },
+    "memberStableKeys" : [
+      "1002-1700000004000000"
+    ],
+    "rootStableKey" : "1002-1700000004000000"
+  }
+]

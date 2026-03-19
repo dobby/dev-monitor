@@ -1,0 +1,39 @@
+[
+  {
+    "detail" : "Dry run only; execution skipped.",
+    "requestedAction" : "killTree",
+    "result" : "planned",
+    "ruleID" : "22222222-2222-2222-2222-222222222222",
+    "ruleName" : "Runtime Pressure Review",
+    "source" : "trigger",
+    "targetDisplayName" : "Memory Hog Fixture",
+    "targetPID" : 8801,
+    "targetStableKey" : "8801-1710000010000000",
+    "timestamp" : 731692804,
+    "trigger" : "memoryPressureCritical"
+  },
+  {
+    "detail" : "Dry run only; execution skipped.",
+    "requestedAction" : "killTree",
+    "result" : "planned",
+    "ruleID" : "22222222-2222-2222-2222-222222222222",
+    "ruleName" : "Runtime Pressure Review",
+    "source" : "trigger",
+    "targetDisplayName" : "Memory Hog Worker",
+    "targetPID" : 8802,
+    "targetStableKey" : "8802-1710000011000000",
+    "timestamp" : 731692803,
+    "trigger" : "memoryPressureCritical"
+  },
+  {
+    "detail" : "Stub executed notify for PID 2005.",
+    "requestedAction" : "notify",
+    "result" : "executed",
+    "source" : "manual",
+    "targetDisplayName" : "Node Script",
+    "targetPID" : 2005,
+    "targetStableKey" : "2005-1800000020000000",
+    "timestamp" : 731692801,
+    "trigger" : "manual"
+  }
+]

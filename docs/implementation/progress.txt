@@ -1,0 +1,146 @@
+Dev Monitor Progress Tracker
+Last updated: 2026-03-19
+
+Instructions
+- Update the Current Board row when task ownership or status changes.
+- Append one line to Activity Log for every status transition.
+- If blocked, include the ADR or issue note path in the artifact column.
+- Do not delete historical log entries.
+
+Status Keys
+- NOT_STARTED
+- IN_PROGRESS
+- BLOCKED
+- READY_FOR_REVIEW
+- DONE
+
+Current Board
+task | owner | status | dependencies | expected artifact
+P0.T1 | Planner / Integrator | DONE | none | docs/adr ADR markdown pack
+P0.T2 | Planner or AppKit UI | DONE | none | docs/implementation/artifacts/p0-t2-launch-note.md
+P0.T3 | Fixtures / QA | DONE | none | MonitorFixtures launch scripts and docs/implementation/artifacts/p0-t3-fixture-run-note.md
+P0.T4 | Fixtures / QA | DONE | P0.T3 | docs/evaluation.md
+P1.T1 | Bridge / Sampling | READY_FOR_REVIEW | P0.T1,P0.T2 | docs/implementation/artifacts/p1-t1-process-dump.json
+P1.T2 | Bridge / Sampling or AppKit UI | READY_FOR_REVIEW | P0.T2 | docs/implementation/artifacts/p1-t2-app-metadata-note.md
+P1.T3 | Bridge / Sampling | READY_FOR_REVIEW | P1.T1 | docs/implementation/artifacts/p1-t3-metrics-sample.md
+P1.T4 | Bridge / Sampling | READY_FOR_REVIEW | P1.T1 | docs/adr/ADR-0007-cpu-sampling-path.md
+P1.T5 | Grouping / Heuristics | READY_FOR_REVIEW | P1.T1 | docs/implementation/artifacts/p1-t5-command-context-corpus.md
+P1.T6 | Planner / Integrator | READY_FOR_REVIEW | P1.T1,P1.T2,P1.T3 | docs/implementation/artifacts/p1-t6-snapshot-export.json
+P2.T1 | AppKit UI | DONE | P0.T2,P1.T6 | docs/implementation/artifacts/p2-phase2-shell.png
+P2.T2 | AppKit UI | DONE | P2.T1,P1.T6 | docs/implementation/artifacts/p2-phase2-shell.png
+P2.T3 | AppKit UI | DONE | P2.T1,P1.T6 | docs/implementation/artifacts/p2-phase2-shell.png
+P2.T4 | Planner or AppKit UI | DONE | P2.T2 | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift
+P2.T5 | AppKit UI | DONE | P2.T2 | docs/implementation/artifacts/p2-phase2-ui-note.md
+P3.T1 | Grouping / Heuristics | DONE | P1.T1,P1.T6 | docs/implementation/artifacts/p3-parent-tree-golden.json
+P3.T2 | Grouping / Heuristics | DONE | P1.T2,P1.T6 | docs/implementation/artifacts/p3-app-groups-golden.json
+P3.T3 | Planner / Integrator | DONE | P3.T1 or P3.T2 | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift
+P3.T4 | AppKit UI | DONE | P2.T1,P2.T2,P3.T1,P3.T2 | docs/implementation/artifacts/p3-phase3-mode-switch.png
+P3.T5 | Fixtures / QA | DONE | P3.T1,P3.T2,P3.T3 | docs/implementation/artifacts/p3-phase3-regression-note.md
+P4.T1 | Grouping / Heuristics | DONE | P1.T5,P1.T6 | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift
+P4.T2 | Grouping / Heuristics | DONE | P4.T1 | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift
+P4.T3 | Grouping / Heuristics | DONE | P4.T1 | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift
+P4.T4 | Grouping / Heuristics | DONE | P1.T5,P4.T1 | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift
+P4.T5 | Fixtures / QA | DONE | P4.T2,P4.T3,P4.T4 | docs/implementation/artifacts/p4-naming-corpus.json
+P4.T6 | Grouping / Heuristics | DONE | P4.T1,P4.T2,P4.T3,P4.T4 | docs/implementation/artifacts/p4-runtime-groups-golden.json
+P4.T7 | AppKit UI | DONE | P3.T4,P4.T6 | docs/implementation/artifacts/p4-phase4-runtime-groups.png
+P5.T1 | Rules / Actions | READY_FOR_REVIEW | P2.T3,P3.T1 | docs/implementation/artifacts/p5-action-backend-note.md
+P5.T2 | Rules / Actions | READY_FOR_REVIEW | P4.T1,P5.T1 | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift
+P5.T3 | AppKit UI | READY_FOR_REVIEW | P5.T2,P2.T1 | docs/implementation/artifacts/p5-rule-editor.png
+P5.T4 | Rules / Actions | READY_FOR_REVIEW | P5.T1,P5.T2 | docs/implementation/artifacts/p5-audit-sample.json
+P5.T5 | Performance / Stability | READY_FOR_REVIEW | P5.T2 | docs/implementation/artifacts/p5-trigger-demo-note.md
+P6.T1 | Performance / Stability | NOT_STARTED | P2.T5,P3.T4,P5.T5 | profiling note and benchmark output
+P6.T2 | Planner / Integrator or AppKit UI | NOT_STARTED | P1.T6,P2.T4 | diff view screenshot or test
+P6.T3 | Performance / Stability | NOT_STARTED | all earlier core phases | soak test note and repro tests
+P6.T4 | Planner / Integrator | NOT_STARTED | P6.T2,P6.T3 | diagnostics export sample bundle
+P6.T5 | Planner / Integrator | NOT_STARTED | P4.T7,P6.T1,P6.T2,P6.T3,P6.T4 | recorded demo checklist
+
+Activity Log
+2026-03-19T09:03:00+01:00 | Codex | PLAN | DONE | docs/spec/monitor-app-spec.md | Wrote the product spec from the supplied architecture notes.
+2026-03-19T09:03:00+01:00 | Codex | PLAN | DONE | docs/implementation/README.md | Wrote the implementation index, task graph, and orchestration rules.
+2026-03-19T09:03:00+01:00 | Codex | PLAN | DONE | docs/implementation/progress.txt | Created the shared task board and activity log format.
+2026-03-19T09:03:00+01:00 | Codex | PLAN | DONE | docs/implementation/tasks | Created standalone task files for Phases 0 through 6.
+2026-03-19T09:15:00+01:00 | Codex | P0.T1 | IN_PROGRESS | docs/adr | Started the architecture decision record pack.
+2026-03-19T09:15:00+01:00 | Codex | P0.T2 | IN_PROGRESS | DevMonitor.xcodeproj | Started the repo skeleton and target graph implementation.
+2026-03-19T09:15:00+01:00 | Codex | P0.T3 | IN_PROGRESS | MonitorFixtures | Started the fixture matrix sources and launcher scripts.
+2026-03-19T09:37:00+01:00 | Codex | P0.T4 | IN_PROGRESS | docs/evaluation.md | Started the evaluation rubric after fixture expectations were in place.
+2026-03-19T09:44:00+01:00 | Codex | P0.T1 | READY_FOR_REVIEW | docs/adr | Locked the phase-0 architecture with six ADRs and an ADR index.
+2026-03-19T09:44:00+01:00 | Codex | P0.T2 | READY_FOR_REVIEW | docs/implementation/artifacts/p0-t2-launch-note.md | Built the five-target Xcode skeleton, launched the placeholder app, and passed the test bundle.
+2026-03-19T09:44:00+01:00 | Codex | P0.T3 | READY_FOR_REVIEW | docs/implementation/artifacts/p0-t3-fixture-run-note.md | Validated the fixture matrix across two timed runs and cleaned transient build outputs.
+2026-03-19T09:44:00+01:00 | Codex | P0.T4 | READY_FOR_REVIEW | docs/evaluation.md | Completed the observable phase rubric and linked it to the fixture-based checkpoint flow.
+2026-03-19T10:05:00+01:00 | Codex | P1.T1 | IN_PROGRESS | docs/implementation/artifacts/p1-t1-process-dump.json | Started the public PID inventory, stable identity, and bridge metrics implementation.
+2026-03-19T10:05:00+01:00 | Codex | P1.T2 | IN_PROGRESS | docs/implementation/artifacts/p1-t2-app-metadata-note.md | Started the AppKit metadata cache and stable-identity reconciliation work.
+2026-03-19T10:05:00+01:00 | Codex | P1.T4 | IN_PROGRESS | docs/adr/ADR-0007-cpu-sampling-path.md | Started the CPU formula benchmark and ADR spike.
+2026-03-19T10:05:00+01:00 | Codex | P1.T5 | IN_PROGRESS | docs/implementation/artifacts/p1-t5-command-context-corpus.md | Started the command-line and current-working-directory acquisition corpus.
+2026-03-19T10:12:00+01:00 | Codex | P1.T3 | IN_PROGRESS | docs/implementation/artifacts/p1-t3-metrics-sample.md | Started the memory, disk, and energy metrics integration after the bridge identity path was in place.
+2026-03-19T10:12:00+01:00 | Codex | P1.T6 | IN_PROGRESS | docs/implementation/artifacts/p1-t6-snapshot-export.json | Started the live snapshot builder, diff surface, and app debug export hooks.
+2026-03-19T10:17:00+01:00 | Codex | P0.T1 | DONE | docs/adr | Treated the user-approved Phase 1 kickoff as the Phase 0 checkpoint approval and closed the ADR work.
+2026-03-19T10:17:00+01:00 | Codex | P0.T2 | DONE | docs/implementation/artifacts/p0-t2-launch-note.md | Closed the repo skeleton after the hosted app tests and live debug hooks passed on the integrated build.
+2026-03-19T10:17:00+01:00 | Codex | P0.T3 | DONE | docs/implementation/artifacts/p0-t3-fixture-run-note.md | Closed the fixture pack after the Phase 1 research artifacts consumed the matrix successfully.
+2026-03-19T10:17:00+01:00 | Codex | P0.T4 | DONE | docs/evaluation.md | Closed the evaluation rubric once the Phase 1 deliverables were ready for the next checkpoint.
+2026-03-19T10:17:00+01:00 | Codex | P1.T1 | READY_FOR_REVIEW | docs/implementation/artifacts/p1-t1-process-dump.json | Shipped the public C shim, Swift bridge facade, stable identity, and live raw process dump artifact.
+2026-03-19T10:17:00+01:00 | Codex | P1.T2 | READY_FOR_REVIEW | docs/implementation/artifacts/p1-t2-app-metadata-note.md | Shipped the AppKit metadata cache, launch/terminate observation, and stable-key metadata merge path.
+2026-03-19T10:17:00+01:00 | Codex | P1.T3 | READY_FOR_REVIEW | docs/implementation/artifacts/p1-t3-metrics-sample.md | Shipped the footprint, disk, and energy metrics mapping plus the live metrics sample note.
+2026-03-19T10:17:00+01:00 | Codex | P1.T4 | READY_FOR_REVIEW | docs/adr/ADR-0007-cpu-sampling-path.md | Shipped the CPU benchmark note and the accepted CPU-path ADR.
+2026-03-19T10:17:00+01:00 | Codex | P1.T5 | READY_FOR_REVIEW | docs/implementation/artifacts/p1-t5-command-context-corpus.md | Shipped the command-context corpus with explicit confidence and fallback notes.
+2026-03-19T10:17:00+01:00 | Codex | P1.T6 | READY_FOR_REVIEW | docs/implementation/artifacts/p1-t6-snapshot-export.json | Shipped the live snapshot builder, deterministic export, golden snapshot capture, and hosted app debug hooks.
+2026-03-19T10:24:00+01:00 | Codex | P2.T1 | IN_PROGRESS | Sources/MonitorApp | Started the split-view shell, controller-owned feed, and live app integration work.
+2026-03-19T10:24:00+01:00 | Codex | P2.T2 | IN_PROGRESS | Sources/MonitorApp/PlaceholderViewController.swift | Started the flat list rendering, stable row identity, and selection-preserving refresh path.
+2026-03-19T10:24:00+01:00 | Codex | P2.T3 | IN_PROGRESS | Sources/MonitorApp/PlaceholderViewController.swift | Started the single-selection inspector, lazy launch-context enrichment, and copy actions.
+2026-03-19T10:24:00+01:00 | Codex | P2.T4 | IN_PROGRESS | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift | Started the selection totals model and totals semantics coverage.
+2026-03-19T10:24:00+01:00 | Codex | P2.T5 | IN_PROGRESS | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift | Started the search, sort, and paused-refresh state work.
+2026-03-19T11:06:00+01:00 | Codex | P2.T1 | READY_FOR_REVIEW | docs/implementation/artifacts/p2-phase2-shell.png | Shipped the three-pane AppKit shell, live snapshot feed, and deterministic UI screenshot export path.
+2026-03-19T11:06:00+01:00 | Codex | P2.T2 | READY_FOR_REVIEW | docs/implementation/artifacts/p2-phase2-shell.png | Shipped the sortable flat-process list with stable-key diffing, search, and selection-preserving refresh behavior.
+2026-03-19T11:06:00+01:00 | Codex | P2.T3 | READY_FOR_REVIEW | docs/implementation/artifacts/p2-phase2-shell.png | Shipped the inspector with launch metadata, lazy command-line and cwd loading, and copy actions.
+2026-03-19T11:06:00+01:00 | Codex | P2.T4 | READY_FOR_REVIEW | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift | Shipped the selection totals calculations with explicit complete, partial, and unavailable semantics.
+2026-03-19T11:06:00+01:00 | Codex | P2.T5 | READY_FOR_REVIEW | docs/implementation/artifacts/p2-phase2-ui-note.md | Shipped search, sort, pause/resume refresh behavior, and the Phase 2 verification note.
+2026-03-19T11:30:00+01:00 | Codex | P2.T1 | DONE | docs/implementation/artifacts/p2-phase2-shell.png | Treated the Phase 3 implementation request as the Phase 2 checkpoint approval and closed the shell milestone.
+2026-03-19T11:30:00+01:00 | Codex | P2.T2 | DONE | docs/implementation/artifacts/p2-phase2-shell.png | Closed the flat-list milestone after starting grouped-mode implementation on top of it.
+2026-03-19T11:30:00+01:00 | Codex | P2.T3 | DONE | docs/implementation/artifacts/p2-phase2-shell.png | Closed the inspector milestone before extending it to grouped selections in Phase 3.
+2026-03-19T11:30:00+01:00 | Codex | P2.T4 | DONE | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift | Closed the Phase 2 totals milestone before expanding totals to grouped selections.
+2026-03-19T11:30:00+01:00 | Codex | P2.T5 | DONE | docs/implementation/artifacts/p2-phase2-ui-note.md | Closed the Phase 2 interaction milestone after search, sort, and paused refresh were carried forward into Phase 3.
+2026-03-19T11:31:00+01:00 | Codex | P3.T1 | IN_PROGRESS | docs/implementation/artifacts/p3-parent-tree-golden.json | Started the deterministic parent-tree builder, orphan-root handling, and golden export work.
+2026-03-19T11:31:00+01:00 | Codex | P3.T2 | IN_PROGRESS | docs/implementation/artifacts/p3-app-groups-golden.json | Started conservative application grouping, helper inheritance, and explainable membership work.
+2026-03-19T11:31:00+01:00 | Codex | P3.T3 | IN_PROGRESS | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift | Started shared aggregation, overlapping-selection deduplication, and grouped totals coverage.
+2026-03-19T11:31:00+01:00 | Codex | P3.T4 | IN_PROGRESS | docs/implementation/artifacts/p3-phase3-mode-switch.png | Started the hierarchical AppKit presentation path for parent-tree and application-group modes.
+2026-03-19T11:31:00+01:00 | Codex | P3.T5 | IN_PROGRESS | docs/implementation/artifacts/p3-phase3-regression-note.md | Started the grouped-view regression pack, goldens, and ambiguity notes.
+2026-03-19T11:58:00+01:00 | Codex | P3.T1 | READY_FOR_REVIEW | docs/implementation/artifacts/p3-parent-tree-golden.json | Shipped the parent-tree builder, stable node ids, orphan-root semantics, and deterministic golden export.
+2026-03-19T11:58:00+01:00 | Codex | P3.T2 | READY_FOR_REVIEW | docs/implementation/artifacts/p3-app-groups-golden.json | Shipped conservative application grouping with bundle-id and bundle-path anchors, helper inheritance, and singleton fallbacks.
+2026-03-19T11:58:00+01:00 | Codex | P3.T3 | READY_FOR_REVIEW | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift | Shipped shared aggregation coverage for grouped selections, overlapping targets, and partial or unavailable totals.
+2026-03-19T11:58:00+01:00 | Codex | P3.T4 | READY_FOR_REVIEW | docs/implementation/artifacts/p3-phase3-mode-switch.png | Shipped the live hierarchical AppKit modes with sidebar switching, outline rendering, and grouped inspector states.
+2026-03-19T11:58:00+01:00 | Codex | P3.T5 | READY_FOR_REVIEW | docs/implementation/artifacts/p3-phase3-regression-note.md | Shipped the Phase 3 regression pack with goldens, UI verification, and explicit conservative-case notes.
+2026-03-19T12:15:00+01:00 | Codex | P3.T1 | DONE | docs/implementation/artifacts/p3-parent-tree-golden.json | Treated the user request to move to the next phase as the Phase 3 checkpoint approval and closed the parent-tree milestone.
+2026-03-19T12:15:00+01:00 | Codex | P3.T2 | DONE | docs/implementation/artifacts/p3-app-groups-golden.json | Closed the application-group milestone at the Phase 3 checkpoint.
+2026-03-19T12:15:00+01:00 | Codex | P3.T3 | DONE | Tests/MonitorTests/WorkspaceAppMetadataCacheTests.swift | Closed the shared aggregation milestone before Phase 4 runtime grouping work.
+2026-03-19T12:15:00+01:00 | Codex | P3.T4 | DONE | docs/implementation/artifacts/p3-phase3-mode-switch.png | Closed the grouped-mode UI milestone once runtime-group work became the next approved phase.
+2026-03-19T12:15:00+01:00 | Codex | P3.T5 | DONE | docs/implementation/artifacts/p3-phase3-regression-note.md | Closed the Phase 3 regression pack at the approved phase boundary.
+2026-03-19T12:15:00+01:00 | Codex | P4.T1 | IN_PROGRESS | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Started the runtime classifier foundation, launch-context enrichment cache, and phase-4 runtime analysis pipeline.
+2026-03-19T12:15:00+01:00 | Codex | P4.T2 | IN_PROGRESS | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Started the Java naming extractor and fixture-backed JVM naming coverage.
+2026-03-19T12:15:00+01:00 | Codex | P4.T3 | IN_PROGRESS | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Started the Node naming extractor, wrapper detection, and developer-centric naming heuristics.
+2026-03-19T12:15:00+01:00 | Codex | P4.T4 | IN_PROGRESS | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Started project-root inference, marker ranking, and fallback heuristics for runtime grouping.
+2026-03-19T12:15:00+01:00 | Codex | P4.T5 | IN_PROGRESS | docs/implementation/artifacts/p4-naming-corpus.json | Started the phase-4 naming corpus export and regression artifact work.
+2026-03-19T12:15:00+01:00 | Codex | P4.T6 | IN_PROGRESS | docs/implementation/artifacts/p4-runtime-groups-golden.json | Started the runtime-group builder, stable group ids, and golden export path.
+2026-03-19T12:15:00+01:00 | Codex | P4.T7 | IN_PROGRESS | docs/implementation/artifacts/p4-phase4-runtime-groups.png | Started runtime-group UI mode wiring on top of the shared grouped-view presentation path.
+2026-03-19T12:46:20+01:00 | Codex | P4.T1 | READY_FOR_REVIEW | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Shipped the runtime classifier foundation, cached runtime enrichment path, and specimen-backed classification coverage.
+2026-03-19T12:46:20+01:00 | Codex | P4.T2 | READY_FOR_REVIEW | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Shipped the Java naming extractor for jar launches, main classes, Gradle daemons, and Spring Boot fixtures.
+2026-03-19T12:46:20+01:00 | Codex | P4.T3 | READY_FOR_REVIEW | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Shipped the Node naming extractor for direct scripts, npm and pnpm wrapper launches, and low-confidence fallback behavior.
+2026-03-19T12:46:20+01:00 | Codex | P4.T4 | READY_FOR_REVIEW | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Shipped project-root inference that ranks all candidate paths and avoids unrelated toolchain roots overpowering nearer project markers.
+2026-03-19T12:46:20+01:00 | Codex | P4.T5 | READY_FOR_REVIEW | docs/implementation/artifacts/p4-naming-corpus.json | Shipped the human-readable Phase 4 naming corpus with raw launch context, normalized output, and confidence capture.
+2026-03-19T12:46:20+01:00 | Codex | P4.T6 | READY_FOR_REVIEW | docs/implementation/artifacts/p4-runtime-groups-golden.json | Shipped runtime-group golden JSON with deterministic ids, inclusive metrics, representative roots, and explanation text.
+2026-03-19T12:46:20+01:00 | Codex | P4.T7 | READY_FOR_REVIEW | docs/implementation/artifacts/p4-phase4-runtime-groups.png | Shipped the runtime-group UI mode, screenshot artifact, and Phase 4 UI verification note.
+2026-03-19T14:10:00+01:00 | Codex | P4.T1 | DONE | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Closed the Phase 4 runtime-classifier milestone after the user approved moving into Phase 5.
+2026-03-19T14:10:00+01:00 | Codex | P4.T2 | DONE | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Closed the Phase 4 Java naming milestone at the approved phase boundary.
+2026-03-19T14:10:00+01:00 | Codex | P4.T3 | DONE | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Closed the Phase 4 Node naming milestone at the approved phase boundary.
+2026-03-19T14:10:00+01:00 | Codex | P4.T4 | DONE | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Closed the Phase 4 project-root inference milestone before Phase 5 rules and actions work.
+2026-03-19T14:10:00+01:00 | Codex | P4.T5 | DONE | docs/implementation/artifacts/p4-naming-corpus.json | Closed the Phase 4 naming corpus artifact pack at the approved phase boundary.
+2026-03-19T14:10:00+01:00 | Codex | P4.T6 | DONE | docs/implementation/artifacts/p4-runtime-groups-golden.json | Closed the Phase 4 runtime-group golden export milestone before rules work.
+2026-03-19T14:10:00+01:00 | Codex | P4.T7 | DONE | docs/implementation/artifacts/p4-phase4-runtime-groups.png | Closed the Phase 4 runtime-group UI milestone after the user moved to the next phase.
+2026-03-19T14:10:00+01:00 | Codex | P5.T1 | IN_PROGRESS | docs/implementation/artifacts/p5-action-backend-note.md | Started the safe action backend, central planner, denylist, and fixture-safe execution path.
+2026-03-19T14:10:00+01:00 | Codex | P5.T2 | IN_PROGRESS | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Started the pure rule engine, matcher explanations, persistence, and backend rule evaluation coverage.
+2026-03-19T14:10:00+01:00 | Codex | P5.T3 | IN_PROGRESS | docs/implementation/artifacts/p5-rule-editor.png | Started the rules window, dry-run preview UI, and action-safe editor wiring.
+2026-03-19T14:10:00+01:00 | Codex | P5.T4 | IN_PROGRESS | docs/implementation/artifacts/p5-audit-sample.json | Started centralized audit logging, cooldown enforcement, and misuse safeguards.
+2026-03-19T14:10:00+01:00 | Codex | P5.T5 | IN_PROGRESS | docs/implementation/artifacts/p5-trigger-demo-note.md | Started memory-pressure and thermal trigger integration with conservative trigger execution.
+2026-03-19T14:10:00+01:00 | Codex | P5.T1 | READY_FOR_REVIEW | docs/implementation/artifacts/p5-action-backend-note.md | Shipped the central action layer with family-aware foreground and hidden safeguards, tree-kill planning, and safe fixture execution proof.
+2026-03-19T14:10:00+01:00 | Codex | P5.T2 | READY_FOR_REVIEW | Tests/MonitorTests/MonitorSnapshotBuilderTests.swift | Shipped the pure rule engine, human-readable match reasons, JSON persistence, and backend matcher coverage.
+2026-03-19T14:10:00+01:00 | Codex | P5.T3 | READY_FOR_REVIEW | docs/implementation/artifacts/p5-rule-editor.png | Shipped the rules editor, live dry-run preview, intended-action display, and exportable rules-window screenshot.
+2026-03-19T14:10:00+01:00 | Codex | P5.T4 | READY_FOR_REVIEW | docs/implementation/artifacts/p5-audit-sample.json | Shipped centralized audit persistence, cooldown checks, foreground and hidden safeguards, and exportable audit samples.
+2026-03-19T14:10:00+01:00 | Codex | P5.T5 | READY_FOR_REVIEW | docs/implementation/artifacts/p5-trigger-demo-note.md | Shipped conservative memory-pressure and thermal trigger handling with simulation coverage and a trigger demo note.

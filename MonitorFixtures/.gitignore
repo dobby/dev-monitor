@@ -1,0 +1,5 @@
+.build/
+.run/
+fixtures/**/build/
+fixtures/**/.gradle/
+fixtures/**/node_modules/

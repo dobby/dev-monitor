@@ -1,0 +1,8 @@
+{
+  "name": "dev-monitor-pnpm-repo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node apps/web/dev.mjs"
+  }
+}

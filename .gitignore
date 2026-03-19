@@ -1,0 +1,26 @@
+.DS_Store
+**/.DS_Store
+
+# Local build output
+/build/
+/.build/
+
+# Xcode user-specific state
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+*.moved-aside
+
+# Per-user data inside Xcode projects and workspaces
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# SwiftPM / Xcode integration noise
+.swiftpm/
+Package.resolved
+
+# Local editor and OS files
+.idea/
+.vscode/

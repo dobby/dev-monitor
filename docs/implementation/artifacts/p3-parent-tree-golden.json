@@ -1,0 +1,95 @@
+[
+  {
+    "children" : [
+      {
+        "children" : [
+
+        ],
+        "displayName" : "swift",
+        "disposition" : "child",
+        "exclusiveMetrics" : {
+          "cpuPercent" : 0.4,
+          "cpuSystemTime" : 1,
+          "cpuUserTime" : 7.2,
+          "fdCount" : 12,
+          "footprintBytes" : 34603008,
+          "residentBytes" : 28000000,
+          "threadCount" : 6
+        },
+        "inclusiveMetrics" : {
+          "cpuPercent" : 0.4,
+          "cpuSystemTime" : 1,
+          "cpuUserTime" : 7.2,
+          "fdCount" : 12,
+          "footprintBytes" : 34603008,
+          "residentBytes" : 28000000,
+          "threadCount" : 6
+        },
+        "memberStableKeys" : [
+          "1002-1700000004000000"
+        ],
+        "nodeId" : "parent-tree:1001-1700000000000000:1002-1700000004000000",
+        "stableKey" : "1002-1700000004000000"
+      },
+      {
+        "children" : [
+
+        ],
+        "displayName" : "node",
+        "disposition" : "child",
+        "exclusiveMetrics" : {
+          "cpuPercent" : 0.2,
+          "cpuSystemTime" : 0.7,
+          "cpuUserTime" : 3.8,
+          "fdCount" : 8,
+          "footprintBytes" : 22020096,
+          "residentBytes" : 18900000,
+          "threadCount" : 4
+        },
+        "inclusiveMetrics" : {
+          "cpuPercent" : 0.2,
+          "cpuSystemTime" : 0.7,
+          "cpuUserTime" : 3.8,
+          "fdCount" : 8,
+          "footprintBytes" : 22020096,
+          "residentBytes" : 18900000,
+          "threadCount" : 4
+        },
+        "memberStableKeys" : [
+          "1003-1700000008000000"
+        ],
+        "nodeId" : "parent-tree:1001-1700000000000000:1003-1700000008000000",
+        "stableKey" : "1003-1700000008000000"
+      }
+    ],
+    "displayName" : "Dev Monitor",
+    "disposition" : "root",
+    "exclusiveMetrics" : {
+      "cpuPercent" : 1.2,
+      "cpuSystemTime" : 4.1,
+      "cpuUserTime" : 12.5,
+      "fdCount" : 41,
+      "footprintBytes" : 178257920,
+      "residentBytes" : 145000000,
+      "threadCount" : 18,
+      "virtualBytes" : 490000000
+    },
+    "inclusiveMetrics" : {
+      "cpuPercent" : 1.8,
+      "cpuSystemTime" : 5.8,
+      "cpuUserTime" : 23.5,
+      "fdCount" : 61,
+      "footprintBytes" : 234881024,
+      "residentBytes" : 191900000,
+      "threadCount" : 28,
+      "virtualBytes" : 490000000
+    },
+    "memberStableKeys" : [
+      "1001-1700000000000000",
+      "1002-1700000004000000",
+      "1003-1700000008000000"
+    ],
+    "nodeId" : "parent-tree:root:1001-1700000000000000",
+    "stableKey" : "1001-1700000000000000"
+  }
+]
