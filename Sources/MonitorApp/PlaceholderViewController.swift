@@ -24,13 +24,26 @@ enum SidebarViewMode: String, CaseIterable {
     var subtitle: String {
         switch self {
         case .flat:
-            return "Dense, sortable live process list"
+            return "All processes in one dense live list"
         case .parentTree:
-            return "Phase 3"
+            return "Parent-child ancestry and subtree totals"
         case .applicationGroups:
-            return "Phase 3"
+            return "Apps with their helpers and related workers"
         case .runtimeGroups:
-            return "Phase 4"
+            return "Developer runtimes grouped by workload"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .flat:
+            return "list.bullet.rectangle"
+        case .parentTree:
+            return "point.3.connected.trianglepath.dotted"
+        case .applicationGroups:
+            return "square.stack.3d.up"
+        case .runtimeGroups:
+            return "terminal"
         }
     }
 
@@ -66,6 +79,7 @@ struct ProcessSortState: Equatable {
     var ascending: Bool
 
     static let `default` = ProcessSortState(field: .footprint, ascending: false)
+    static let hierarchyDefault = ProcessSortState(field: .name, ascending: true)
 }
 
 struct ProcessRowModel: Hashable {
@@ -289,10 +303,27 @@ struct OutlineRowModel: Hashable {
 
 struct ProcessListPresentationState: Equatable {
     var searchQuery = ""
-    var sortState = ProcessSortState.default
+    private var sortStateByMode: [SidebarViewMode: ProcessSortState] = [
+        .flat: .default,
+        .parentTree: .hierarchyDefault,
+        .applicationGroups: .hierarchyDefault,
+        .runtimeGroups: .hierarchyDefault
+    ]
+
+    var hasActiveSearchQuery: Bool {
+        !normalizedQuery.isEmpty
+    }
+
+    func sortState(for mode: SidebarViewMode) -> ProcessSortState {
+        sortStateByMode[mode] ?? (mode == .flat ? .default : .hierarchyDefault)
+    }
+
+    mutating func setSortState(_ sortState: ProcessSortState, for mode: SidebarViewMode) {
+        sortStateByMode[mode] = sortState
+    }
 
     func allFlatRows(from snapshot: AppSnapshot) -> [ProcessRowModel] {
-        snapshot.sortedProcesses.map(ProcessRowModel.init).sorted(by: makeComparator(for: sortState))
+        snapshot.sortedProcesses.map(ProcessRowModel.init).sorted(by: makeComparator(for: sortState(for: .flat)))
     }
 
     func visibleFlatRows(from rows: [ProcessRowModel]) -> [ProcessRowModel] {
@@ -303,8 +334,8 @@ struct ProcessListPresentationState: Equatable {
         return rows.filter { $0.searchIndex.contains(trimmedQuery) }
     }
 
-    func visibleOutlineRows(from rows: [OutlineRowModel]) -> [OutlineRowModel] {
-        let sortedRows = sortOutlineRows(rows)
+    func visibleOutlineRows(from rows: [OutlineRowModel], mode: SidebarViewMode) -> [OutlineRowModel] {
+        let sortedRows = sortOutlineRows(rows, sortState: sortState(for: mode))
         let trimmedQuery = normalizedQuery
         guard !trimmedQuery.isEmpty else {
             return sortedRows
@@ -363,6 +394,10 @@ struct ProcessListPresentationState: Equatable {
                 if secondaryName != .orderedSame {
                     return secondaryName == .orderedAscending
                 }
+                let secondaryPID = compareOptional(lhs.pid, rhs.pid)
+                if secondaryPID != .orderedSame {
+                    return secondaryPID == .orderedAscending
+                }
                 return lhs.nodeID < rhs.nodeID
             }
 
@@ -370,11 +405,11 @@ struct ProcessListPresentationState: Equatable {
         }
     }
 
-    private func sortOutlineRows(_ rows: [OutlineRowModel]) -> [OutlineRowModel] {
+    private func sortOutlineRows(_ rows: [OutlineRowModel], sortState: ProcessSortState) -> [OutlineRowModel] {
         rows
             .map { row in
                 var updatedRow = row
-                updatedRow.children = sortOutlineRows(row.children)
+                updatedRow.children = sortOutlineRows(row.children, sortState: sortState)
                 return updatedRow
             }
             .sorted(by: makeComparator(for: sortState))
@@ -407,6 +442,61 @@ struct ProcessListPresentationState: Equatable {
             return .orderedAscending
         case (_?, nil):
             return .orderedDescending
+        }
+    }
+}
+
+struct OutlineExpansionState: Equatable {
+    private var expandedNodeIDsByMode: [SidebarViewMode: Set<String>] = [:]
+    private var knownRootNodeIDsByMode: [SidebarViewMode: Set<String>] = [:]
+    private var initializedModes: Set<SidebarViewMode> = []
+
+    mutating func recordExpanded(_ nodeID: String, in mode: SidebarViewMode) {
+        expandedNodeIDsByMode[mode, default: []].insert(nodeID)
+    }
+
+    mutating func recordCollapsed(_ nodeID: String, in mode: SidebarViewMode) {
+        expandedNodeIDsByMode[mode, default: []].remove(nodeID)
+    }
+
+    mutating func expansionTargetNodeIDs(
+        for mode: SidebarViewMode,
+        visibleRows: [OutlineRowModel],
+        validNodeIDs: Set<String>,
+        rootNodeIDs: [String],
+        isSearchActive: Bool
+    ) -> Set<String> {
+        let rootSet = Set(rootNodeIDs).intersection(validNodeIDs)
+        let sanitizedStored = (expandedNodeIDsByMode[mode] ?? []).intersection(validNodeIDs)
+        let previouslyKnownRoots = knownRootNodeIDsByMode[mode] ?? []
+        let newlyVisibleRoots = rootSet.subtracting(previouslyKnownRoots)
+
+        knownRootNodeIDsByMode[mode] = rootSet
+
+        let baseExpanded: Set<String>
+        if initializedModes.insert(mode).inserted {
+            baseExpanded = rootSet
+        } else {
+            baseExpanded = sanitizedStored.union(newlyVisibleRoots)
+        }
+
+        let persistedExpanded = baseExpanded.intersection(validNodeIDs)
+        expandedNodeIDsByMode[mode] = persistedExpanded
+
+        if isSearchActive {
+            return expandableNodeIDs(in: visibleRows)
+        }
+
+        return persistedExpanded
+    }
+
+    private func expandableNodeIDs(in rows: [OutlineRowModel]) -> Set<String> {
+        rows.reduce(into: Set<String>()) { partialResult, row in
+            guard !row.children.isEmpty else {
+                return
+            }
+            partialResult.insert(row.nodeID)
+            partialResult.formUnion(expandableNodeIDs(in: row.children))
         }
     }
 }
@@ -484,6 +574,8 @@ struct InspectorModel: Equatable {
 struct ProcessListRenderState {
     var mode: SidebarViewMode
     var title: String
+    var searchQuery: String
+    var sortState: ProcessSortState
     var content: ProcessBrowserContent
     var visibleTargets: Set<SelectionTarget>
     var visibleSelectedTargets: Set<SelectionTarget>
@@ -678,6 +770,8 @@ final class PlaceholderViewController: NSSplitViewController {
             ProcessListRenderState(
                 mode: selectedMode,
                 title: payload.title,
+                searchQuery: presentationState.searchQuery,
+                sortState: presentationState.sortState(for: selectedMode),
                 content: payload.content,
                 visibleTargets: payload.visibleTargets,
                 visibleSelectedTargets: visibleSelection,
@@ -970,7 +1064,7 @@ final class PlaceholderViewController: NSSplitViewController {
     private func makeParentTreePayload() -> ModeRenderPayload {
         let forest = parentTreeBuilder.buildForest(from: currentOutput.snapshot.sortedProcesses)
         let allRows = forest.map(makeParentTreeRow)
-        let visibleRows = presentationState.visibleOutlineRows(from: allRows)
+        let visibleRows = presentationState.visibleOutlineRows(from: allRows, mode: .parentTree)
         let descriptors = makeDescriptors(from: forest)
         let memberStableKeysByTarget = makeMemberStableKeysMap(from: allRows)
 
@@ -986,7 +1080,7 @@ final class PlaceholderViewController: NSSplitViewController {
     private func makeApplicationGroupsPayload() -> ModeRenderPayload {
         let groups = currentOutput.snapshot.applicationGroups
         let allRows = groups.map(makeGroupRow)
-        let visibleRows = presentationState.visibleOutlineRows(from: allRows)
+        let visibleRows = presentationState.visibleOutlineRows(from: allRows, mode: .applicationGroups)
         let descriptors = makeGroupDescriptors(from: groups)
         let memberStableKeysByTarget = makeMemberStableKeysMap(from: allRows)
 
@@ -1002,7 +1096,7 @@ final class PlaceholderViewController: NSSplitViewController {
     private func makeRuntimeGroupsPayload() -> ModeRenderPayload {
         let groups = currentOutput.snapshot.runtimeGroups
         let allRows = groups.map(makeGroupRow)
-        let visibleRows = presentationState.visibleOutlineRows(from: allRows)
+        let visibleRows = presentationState.visibleOutlineRows(from: allRows, mode: .runtimeGroups)
         let descriptors = makeGroupDescriptors(from: groups)
         let memberStableKeysByTarget = makeMemberStableKeysMap(from: allRows)
 
@@ -1351,7 +1445,7 @@ extension PlaceholderViewController: ProcessListViewControllerDelegate {
     }
 
     func processListViewController(_ controller: ProcessListViewController, didUpdateSort sortState: ProcessSortState) {
-        presentationState.sortState = sortState
+        presentationState.setSortState(sortState, for: selectedMode)
         rebuildList()
     }
 
@@ -1395,59 +1489,107 @@ extension PlaceholderViewController: InspectorViewControllerDelegate {
 final class SidebarViewController: NSViewController {
     weak var delegate: SidebarViewControllerDelegate?
 
-    private var buttons: [SidebarViewMode: NSButton] = [:]
+    private var itemViews: [SidebarViewMode: SidebarModeItemView] = [:]
 
     override func loadView() {
-        view = NSView(frame: .zero)
-        view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        let rootView = NSVisualEffectView(frame: .zero)
+        rootView.material = .sidebar
+        rootView.blendingMode = .behindWindow
+        rootView.state = .active
+        view = rootView
 
-        let headerLabel = NSTextField(labelWithString: "Views")
-        headerLabel.font = .systemFont(ofSize: 13, weight: .semibold)
-        headerLabel.textColor = .secondaryLabelColor
+        let symbolImage = NSImage(
+            systemSymbolName: "gauge.with.dots.needle.67percent",
+            accessibilityDescription: "Dev Monitor"
+        ) ?? NSImage()
+        symbolImage.size = NSSize(width: 18, height: 18)
 
-        let stackView = NSStackView()
-        stackView.orientation = .vertical
-        stackView.spacing = 10
-        stackView.translatesAutoresizingMaskIntoConstraints = false
+        let symbolView = NSImageView(image: symbolImage)
+        symbolView.contentTintColor = .controlAccentColor
+        symbolView.translatesAutoresizingMaskIntoConstraints = false
 
-        stackView.addArrangedSubview(headerLabel)
+        let symbolBubble = NSView(frame: .zero)
+        symbolBubble.wantsLayer = true
+        symbolBubble.layer?.cornerRadius = 12
+        symbolBubble.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor
+        symbolBubble.translatesAutoresizingMaskIntoConstraints = false
+        symbolBubble.addSubview(symbolView)
+
+        let appTitleLabel = NSTextField(labelWithString: "Dev Monitor")
+        appTitleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
+
+        let appSubtitleLabel = NSTextField(labelWithString: "Developer-focused live process monitoring")
+        appSubtitleLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        appSubtitleLabel.textColor = .secondaryLabelColor
+
+        let titleStack = NSStackView(views: [appTitleLabel, appSubtitleLabel])
+        titleStack.orientation = .vertical
+        titleStack.alignment = .leading
+        titleStack.spacing = 3
+
+        let headerStack = NSStackView(views: [symbolBubble, titleStack])
+        headerStack.orientation = .horizontal
+        headerStack.alignment = .centerY
+        headerStack.spacing = 12
+        headerStack.translatesAutoresizingMaskIntoConstraints = false
+
+        let sectionLabel = NSTextField(labelWithString: "Views")
+        sectionLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+        sectionLabel.textColor = .secondaryLabelColor
+
+        let sectionStack = NSStackView()
+        sectionStack.orientation = .vertical
+        sectionStack.spacing = 8
+        sectionStack.translatesAutoresizingMaskIntoConstraints = false
 
         for mode in SidebarViewMode.allCases {
-            let button = NSButton(title: mode.title, target: self, action: #selector(modePressed(_:)))
-            button.tag = SidebarViewMode.allCases.firstIndex(of: mode) ?? 0
-            button.setButtonType(.toggle)
-            button.isBordered = false
-            button.alignment = .left
-            button.font = .systemFont(ofSize: 14, weight: .medium)
-            button.contentTintColor = mode.isEnabled ? .labelColor : .secondaryLabelColor
-            button.isEnabled = mode.isEnabled
-            button.state = mode == .flat ? .on : .off
-
-            let subtitleLabel = NSTextField(labelWithString: mode.subtitle)
-            subtitleLabel.font = .systemFont(ofSize: 11, weight: .regular)
-            subtitleLabel.textColor = .secondaryLabelColor
-
-            let entry = NSStackView(views: [button, subtitleLabel])
-            entry.orientation = .vertical
-            entry.alignment = .leading
-            entry.spacing = 2
-            stackView.addArrangedSubview(entry)
-            buttons[mode] = button
+            let itemView = SidebarModeItemView(mode: mode)
+            itemView.target = self
+            itemView.action = #selector(modePressed(_:))
+            itemView.isEnabled = mode.isEnabled
+            itemView.isSelected = mode == .flat
+            sectionStack.addArrangedSubview(itemView)
+            itemViews[mode] = itemView
         }
 
-        view.addSubview(stackView)
+        let sectionCard = NSView(frame: .zero)
+        sectionCard.wantsLayer = true
+        sectionCard.layer?.cornerRadius = 16
+        sectionCard.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.78).cgColor
+        sectionCard.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.18).cgColor
+        sectionCard.layer?.borderWidth = 1
+        sectionCard.translatesAutoresizingMaskIntoConstraints = false
+        sectionCard.addSubview(sectionStack)
+
+        let contentStack = NSStackView(views: [headerStack, sectionLabel, sectionCard])
+        contentStack.orientation = .vertical
+        contentStack.spacing = 14
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+
+        view.addSubview(contentStack)
 
         NSLayoutConstraint.activate([
-            stackView.topAnchor.constraint(equalTo: view.topAnchor, constant: 18),
-            stackView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-            stackView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16)
+            symbolBubble.widthAnchor.constraint(equalToConstant: 40),
+            symbolBubble.heightAnchor.constraint(equalToConstant: 40),
+            symbolView.centerXAnchor.constraint(equalTo: symbolBubble.centerXAnchor),
+            symbolView.centerYAnchor.constraint(equalTo: symbolBubble.centerYAnchor),
+
+            sectionStack.topAnchor.constraint(equalTo: sectionCard.topAnchor, constant: 12),
+            sectionStack.leadingAnchor.constraint(equalTo: sectionCard.leadingAnchor, constant: 12),
+            sectionStack.trailingAnchor.constraint(equalTo: sectionCard.trailingAnchor, constant: -12),
+            sectionStack.bottomAnchor.constraint(equalTo: sectionCard.bottomAnchor, constant: -12),
+
+            contentStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 20),
+            contentStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
+            contentStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+            contentStack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -20)
         ])
     }
 
     @objc
-    private func modePressed(_ sender: NSButton) {
-        guard let mode = SidebarViewMode.allCases[safe: sender.tag], mode.isEnabled else {
+    private func modePressed(_ sender: SidebarModeItemView) {
+        let mode = sender.mode
+        guard mode.isEnabled else {
             return
         }
 
@@ -1456,9 +1598,150 @@ final class SidebarViewController: NSViewController {
     }
 
     func setSelectedMode(_ mode: SidebarViewMode) {
-        for (candidate, button) in buttons {
-            button.state = candidate == mode ? .on : .off
+        for (candidate, itemView) in itemViews {
+            itemView.isSelected = candidate == mode
         }
+    }
+}
+
+final class SidebarModeItemView: NSControl {
+    let mode: SidebarViewMode
+
+    private let symbolView = NSImageView(frame: .zero)
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let subtitleLabel = NSTextField(labelWithString: "")
+    private var trackingArea: NSTrackingArea?
+    private var isHovered = false {
+        didSet {
+            updateAppearance()
+        }
+    }
+
+    var isSelected = false {
+        didSet {
+            updateAppearance()
+        }
+    }
+
+    override var isEnabled: Bool {
+        didSet {
+            updateAppearance()
+        }
+    }
+
+    init(mode: SidebarViewMode) {
+        self.mode = mode
+        super.init(frame: .zero)
+
+        wantsLayer = true
+        layer?.cornerRadius = 12
+        translatesAutoresizingMaskIntoConstraints = false
+
+        let symbolImage = NSImage(
+            systemSymbolName: mode.symbolName,
+            accessibilityDescription: mode.title
+        ) ?? NSImage()
+        symbolImage.size = NSSize(width: 16, height: 16)
+        symbolView.image = symbolImage
+        symbolView.translatesAutoresizingMaskIntoConstraints = false
+
+        titleLabel.stringValue = mode.title
+        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+
+        subtitleLabel.stringValue = mode.subtitle
+        subtitleLabel.font = .systemFont(ofSize: 11, weight: .regular)
+        subtitleLabel.lineBreakMode = .byWordWrapping
+        subtitleLabel.maximumNumberOfLines = 2
+
+        let textStack = NSStackView(views: [titleLabel, subtitleLabel])
+        textStack.orientation = .vertical
+        textStack.alignment = .leading
+        textStack.spacing = 2
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+
+        addSubview(symbolView)
+        addSubview(textStack)
+
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 58),
+            symbolView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            symbolView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            symbolView.widthAnchor.constraint(equalToConstant: 18),
+            symbolView.heightAnchor.constraint(equalToConstant: 18),
+
+            textStack.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            textStack.leadingAnchor.constraint(equalTo: symbolView.trailingAnchor, constant: 10),
+            textStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            textStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10)
+        ])
+
+        updateAppearance()
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+
+        if let trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+
+        let trackingArea = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self
+        )
+        addTrackingArea(trackingArea)
+        self.trackingArea = trackingArea
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        _ = event
+        isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        _ = event
+        isHovered = false
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        _ = event
+        guard isEnabled else {
+            return
+        }
+        sendAction(action, to: target)
+    }
+
+    private func updateAppearance() {
+        if isSelected {
+            layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.16).cgColor
+            layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.26).cgColor
+            layer?.borderWidth = 1
+            titleLabel.textColor = .labelColor
+            subtitleLabel.textColor = .secondaryLabelColor
+            symbolView.contentTintColor = .controlAccentColor
+        } else if isHovered, isEnabled {
+            layer?.backgroundColor = NSColor.quaternaryLabelColor.withAlphaComponent(0.1).cgColor
+            layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.12).cgColor
+            layer?.borderWidth = 1
+            titleLabel.textColor = .labelColor
+            subtitleLabel.textColor = .secondaryLabelColor
+            symbolView.contentTintColor = .secondaryLabelColor
+        } else {
+            layer?.backgroundColor = NSColor.clear.cgColor
+            layer?.borderColor = NSColor.clear.cgColor
+            layer?.borderWidth = 0
+            titleLabel.textColor = isEnabled ? .labelColor : .secondaryLabelColor
+            subtitleLabel.textColor = .secondaryLabelColor
+            symbolView.contentTintColor = isEnabled ? .secondaryLabelColor : .tertiaryLabelColor
+        }
+
+        alphaValue = isEnabled ? 1 : 0.65
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }
 
@@ -1485,7 +1768,14 @@ final class ProcessListViewController: NSViewController, NSTableViewDataSource, 
     private var visibleTargets: Set<SelectionTarget> = []
     private var visibleSelectedTargets: Set<SelectionTarget> = []
     private var isApplyingSelectionProgrammatically = false
+    private var isApplyingSortDescriptorsProgrammatically = false
+    private var isApplyingOutlineExpansionProgrammatically = false
     private var iconCache: [String: NSImage] = [:]
+    private var outlineExpansionState = OutlineExpansionState()
+
+    private var hasActiveSearchQuery: Bool {
+        !searchField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     override func loadView() {
         view = NSView(frame: .zero)
@@ -1498,8 +1788,12 @@ final class ProcessListViewController: NSViewController, NSTableViewDataSource, 
     func render(_ renderState: ProcessListRenderState) {
         mode = renderState.mode
         titleLabel.stringValue = renderState.title
+        if searchField.stringValue != renderState.searchQuery {
+            searchField.stringValue = renderState.searchQuery
+        }
         visibleTargets = renderState.visibleTargets
         visibleSelectedTargets = renderState.visibleSelectedTargets
+        syncSortDescriptors(for: renderState.sortState, mode: renderState.mode)
 
         switch renderState.content {
         case let .flat(newRows):
@@ -1526,7 +1820,7 @@ final class ProcessListViewController: NSViewController, NSTableViewDataSource, 
 
             setActiveContentMode(renderState.mode)
             outlineView.reloadData()
-            expandAllOutlineRows()
+            restoreOutlineExpansion(isSearchActive: !renderState.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             restoreOutlineSelection()
             restoreScrollOrigin(of: outlineScrollView, to: scrollOrigin)
         }
@@ -1694,6 +1988,20 @@ final class ProcessListViewController: NSViewController, NSTableViewDataSource, 
         outlineScrollView.isHidden = !usesOutline
     }
 
+    private func syncSortDescriptors(for sortState: ProcessSortState, mode: SidebarViewMode) {
+        let descriptor = NSSortDescriptor(key: sortState.field.rawValue, ascending: sortState.ascending)
+        isApplyingSortDescriptorsProgrammatically = true
+        defer { isApplyingSortDescriptorsProgrammatically = false }
+
+        if mode == .flat {
+            if tableView.sortDescriptors != [descriptor] {
+                tableView.sortDescriptors = [descriptor]
+            }
+        } else if outlineView.sortDescriptors != [descriptor] {
+            outlineView.sortDescriptors = [descriptor]
+        }
+    }
+
     private func rebuildOutlineIndex() {
         outlineRowsByNodeID = [:]
         outlineChildrenByNodeID = [:]
@@ -1785,8 +2093,40 @@ final class ProcessListViewController: NSViewController, NSTableViewDataSource, 
         isApplyingSelectionProgrammatically = false
     }
 
-    private func expandAllOutlineRows() {
-        outlineRootNodeIDs.forEach { outlineView.expandItem($0, expandChildren: true) }
+    private func restoreOutlineExpansion(isSearchActive: Bool) {
+        let validNodeIDs = Set(outlineRowsByNodeID.keys)
+        let nodeIDsToExpand = outlineExpansionState.expansionTargetNodeIDs(
+            for: mode,
+            visibleRows: outlineRoots,
+            validNodeIDs: validNodeIDs,
+            rootNodeIDs: outlineRootNodeIDs,
+            isSearchActive: isSearchActive
+        )
+
+        isApplyingOutlineExpansionProgrammatically = true
+        defer { isApplyingOutlineExpansionProgrammatically = false }
+
+        for nodeID in validNodeIDs {
+            outlineView.collapseItem(nodeID, collapseChildren: false)
+        }
+        for nodeID in orderedExpandableNodeIDs(in: outlineRoots, expandedNodeIDs: nodeIDsToExpand) {
+            outlineView.expandItem(nodeID, expandChildren: false)
+        }
+    }
+
+    private func orderedExpandableNodeIDs(
+        in rows: [OutlineRowModel],
+        expandedNodeIDs: Set<String>
+    ) -> [String] {
+        rows.reduce(into: [String]()) { partialResult, row in
+            guard !row.children.isEmpty else {
+                return
+            }
+            if expandedNodeIDs.contains(row.nodeID) {
+                partialResult.append(row.nodeID)
+            }
+            partialResult.append(contentsOf: orderedExpandableNodeIDs(in: row.children, expandedNodeIDs: expandedNodeIDs))
+        }
     }
 
     private func restoreScrollOrigin(of scrollView: NSScrollView, to origin: CGPoint) {
@@ -1901,6 +2241,9 @@ final class ProcessListViewController: NSViewController, NSTableViewDataSource, 
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
         _ = oldDescriptors
+        guard !isApplyingSortDescriptorsProgrammatically else {
+            return
+        }
         guard let descriptor = tableView.sortDescriptors.first,
               let key = descriptor.key,
               let field = ProcessSortField(rawValue: key) else {
@@ -1916,6 +2259,24 @@ final class ProcessListViewController: NSViewController, NSTableViewDataSource, 
     func controlTextDidChange(_ obj: Notification) {
         _ = obj
         delegate?.processListViewController(self, didUpdateSearchQuery: searchField.stringValue)
+    }
+
+    func outlineViewItemDidExpand(_ notification: Notification) {
+        guard !isApplyingOutlineExpansionProgrammatically,
+              !hasActiveSearchQuery,
+              let nodeID = notification.userInfo?["NSObject"] as? String else {
+            return
+        }
+        outlineExpansionState.recordExpanded(nodeID, in: mode)
+    }
+
+    func outlineViewItemDidCollapse(_ notification: Notification) {
+        guard !isApplyingOutlineExpansionProgrammatically,
+              !hasActiveSearchQuery,
+              let nodeID = notification.userInfo?["NSObject"] as? String else {
+            return
+        }
+        outlineExpansionState.recordCollapsed(nodeID, in: mode)
     }
 
     private func view(for tableColumn: NSTableColumn, rowModel: ProcessRowModel) -> NSView? {
@@ -2063,6 +2424,8 @@ final class InspectorViewController: NSViewController {
     private let namingConfidenceView = InspectorFieldView(title: "Naming Confidence")
     private let commandLineView = InspectorFieldView(title: "Command Line")
     private let workingDirectoryView = InspectorFieldView(title: "Current Working Directory")
+    private let detailScrollView = NSScrollView()
+    private let detailDocumentView = NSView(frame: .zero)
 
     override func loadView() {
         view = NSView(frame: .zero)
@@ -2082,6 +2445,7 @@ final class InspectorViewController: NSViewController {
         let actionsStack = NSStackView(views: [copyPathButton, copyCommandLineButton])
         actionsStack.orientation = .horizontal
         actionsStack.spacing = 8
+        actionsStack.alignment = .centerY
 
         let destructiveActionsStack = NSStackView(views: [
             notifyButton,
@@ -2090,19 +2454,32 @@ final class InspectorViewController: NSViewController {
             terminateButton,
             killTreeButton
         ])
-        destructiveActionsStack.orientation = .vertical
-        destructiveActionsStack.alignment = .leading
+        destructiveActionsStack.orientation = .horizontal
+        destructiveActionsStack.alignment = .centerY
+        destructiveActionsStack.distribution = .fillEqually
         destructiveActionsStack.spacing = 6
 
-        let contentStack = NSStackView(views: [
+        let metricsStack = NSStackView(views: [
+            inclusiveFootprintView,
+            inclusiveResidentView,
+            inclusiveCPUView
+        ])
+        metricsStack.orientation = .vertical
+        metricsStack.spacing = 10
+
+        let stickyHeaderStack = NSStackView(views: [
             titleLabel,
             subtitleLabel,
             actionsStack,
             destructiveActionsStack,
             memberSummaryView,
-            inclusiveFootprintView,
-            inclusiveResidentView,
-            inclusiveCPUView,
+            metricsStack
+        ])
+        stickyHeaderStack.orientation = .vertical
+        stickyHeaderStack.spacing = 12
+        stickyHeaderStack.translatesAutoresizingMaskIntoConstraints = false
+
+        let detailStack = NSStackView(views: [
             exclusiveFootprintView,
             exclusiveResidentView,
             exclusiveCPUView,
@@ -2117,17 +2494,51 @@ final class InspectorViewController: NSViewController {
             commandLineView,
             workingDirectoryView
         ])
-        contentStack.orientation = .vertical
-        contentStack.spacing = 12
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        detailStack.orientation = .vertical
+        detailStack.spacing = 12
+        detailStack.translatesAutoresizingMaskIntoConstraints = false
 
-        view.addSubview(contentStack)
+        let divider = NSBox()
+        divider.boxType = .separator
+        divider.translatesAutoresizingMaskIntoConstraints = false
+
+        detailDocumentView.translatesAutoresizingMaskIntoConstraints = false
+        detailDocumentView.addSubview(detailStack)
+
+        detailScrollView.documentView = detailDocumentView
+        detailScrollView.hasVerticalScroller = true
+        detailScrollView.autohidesScrollers = false
+        detailScrollView.drawsBackground = false
+        detailScrollView.borderType = .noBorder
+        detailScrollView.translatesAutoresizingMaskIntoConstraints = false
+
+        view.addSubview(stickyHeaderStack)
+        view.addSubview(divider)
+        view.addSubview(detailScrollView)
+
+        detailScrollView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        detailScrollView.setContentHuggingPriority(.defaultLow, for: .vertical)
+        stickyHeaderStack.setContentCompressionResistancePriority(.required, for: .vertical)
 
         NSLayoutConstraint.activate([
-            contentStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 18),
-            contentStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 18),
-            contentStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -18),
-            contentStack.bottomAnchor.constraint(lessThanOrEqualTo: view.bottomAnchor, constant: -18)
+            stickyHeaderStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 18),
+            stickyHeaderStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 18),
+            stickyHeaderStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -18),
+
+            divider.topAnchor.constraint(equalTo: stickyHeaderStack.bottomAnchor, constant: 14),
+            divider.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 18),
+            divider.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -18),
+
+            detailScrollView.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 12),
+            detailScrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            detailScrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            detailScrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            detailStack.topAnchor.constraint(equalTo: detailDocumentView.topAnchor, constant: 6),
+            detailStack.leadingAnchor.constraint(equalTo: detailDocumentView.leadingAnchor, constant: 18),
+            detailStack.trailingAnchor.constraint(equalTo: detailDocumentView.trailingAnchor, constant: -18),
+            detailStack.bottomAnchor.constraint(equalTo: detailDocumentView.bottomAnchor, constant: -18),
+            detailDocumentView.widthAnchor.constraint(equalTo: detailScrollView.contentView.widthAnchor)
         ])
     }
 

@@ -263,7 +263,7 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
     }
 
     func testProjectRootInferrerFindsMarkersAndFallbacksAcrossPhase4Specimens() throws {
-        let inferrer = ProjectRootInferrer()
+        let inferrer = phase4ProjectRootInferrer()
 
         let nodeSpecimen = try XCTUnwrap(RuntimeNamingSpecimenCatalog.phase4.first(where: { $0.id == "node-script" }))
         let nodeInference = try XCTUnwrap(
@@ -296,7 +296,7 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
 
     func testRuntimeProcessAnalyzerMatchesPhase4Specimens() {
         let analyzer = RuntimeProcessAnalyzer()
-        let inferrer = ProjectRootInferrer()
+        let inferrer = phase4ProjectRootInferrer()
 
         for specimen in RuntimeNamingSpecimenCatalog.phase4 {
             let analysis = analyzer.analyze(
@@ -370,7 +370,7 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
 
     func testRuntimeGroupingStrategyBuildsProjectAnchoredGroups() throws {
         let analyzer = RuntimeProcessAnalyzer()
-        let inferrer = ProjectRootInferrer()
+        let inferrer = phase4ProjectRootInferrer()
         let analyses = Dictionary(uniqueKeysWithValues: RuntimeNamingSpecimenCatalog.phase4.map { specimen in
             (
                 specimen.process.identity.stableKey,
@@ -744,6 +744,45 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
             XCTFail("Expected working directory to be available in the specimen.")
             return ""
         }
+    }
+
+    private func phase4ProjectRootInferrer() -> ProjectRootInferrer {
+        let workingDirectories = Set(RuntimeNamingSpecimenCatalog.phase4.map { availableWorkingDirectory(in: $0.launchContext) })
+        let packageJSONDirectories = Set(["node-script", "npm-dev", "pnpm-repo"])
+        let gradleSettingsDirectories = Set(["gradle-daemon", "spring-boot"])
+
+        let packageJSONPaths = Set(
+            workingDirectories
+                .filter { path in
+                    packageJSONDirectories.contains(URL(fileURLWithPath: path).lastPathComponent)
+                }
+                .map { NSString.path(withComponents: [$0, "package.json"]) }
+        )
+        let workspacePaths = Set(
+            workingDirectories
+                .filter { URL(fileURLWithPath: $0).lastPathComponent == "pnpm-repo" }
+                .map { NSString.path(withComponents: [$0, "pnpm-workspace.yaml"]) }
+        )
+        let gradleSettingsPaths = Set(
+            workingDirectories
+                .filter { path in
+                    gradleSettingsDirectories.contains(URL(fileURLWithPath: path).lastPathComponent)
+                }
+                .map { NSString.path(withComponents: [$0, "settings.gradle.kts"]) }
+        )
+
+        return ProjectRootInferrer(
+            pathStatusResolver: { rawPath in
+                let path = URL(fileURLWithPath: rawPath).standardized.path
+                if workingDirectories.contains(path) {
+                    return ProjectRootPathStatus(exists: true, isDirectory: true)
+                }
+                if packageJSONPaths.contains(path) || workspacePaths.contains(path) || gradleSettingsPaths.contains(path) {
+                    return ProjectRootPathStatus(exists: true, isDirectory: false)
+                }
+                return ProjectRootPathStatus(exists: false, isDirectory: false)
+            }
+        )
     }
 }
 

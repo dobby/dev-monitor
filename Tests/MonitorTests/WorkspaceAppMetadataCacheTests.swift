@@ -229,12 +229,84 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
         var presentation = ProcessListPresentationState()
         presentation.searchQuery = "renderer"
 
-        let visibleRows = presentation.visibleOutlineRows(from: [root])
+        let visibleRows = presentation.visibleOutlineRows(from: [root], mode: .parentTree)
         let visibleRoot = try XCTUnwrap(visibleRows.first)
 
         XCTAssertEqual(visibleRows.count, 1)
         XCTAssertEqual(visibleRoot.displayName, "Browser")
         XCTAssertEqual(visibleRoot.children.map(\.displayName), ["Browser Helper"])
+    }
+
+    func testProcessListPresentationStateSeparatesFlatAndHierarchicalSortDefaults() {
+        var presentation = ProcessListPresentationState()
+
+        XCTAssertEqual(presentation.sortState(for: .flat), .default)
+        XCTAssertEqual(presentation.sortState(for: .parentTree), .hierarchyDefault)
+        XCTAssertEqual(presentation.sortState(for: .applicationGroups), .hierarchyDefault)
+        XCTAssertEqual(presentation.sortState(for: .runtimeGroups), .hierarchyDefault)
+
+        presentation.setSortState(ProcessSortState(field: .cpu, ascending: false), for: .flat)
+        presentation.setSortState(ProcessSortState(field: .pid, ascending: true), for: .parentTree)
+
+        XCTAssertEqual(presentation.sortState(for: .flat), ProcessSortState(field: .cpu, ascending: false))
+        XCTAssertEqual(presentation.sortState(for: .parentTree), ProcessSortState(field: .pid, ascending: true))
+        XCTAssertEqual(presentation.sortState(for: .applicationGroups), .hierarchyDefault)
+    }
+
+    func testHierarchicalModesDefaultToStableNameOrdering() {
+        let alpha = makeOutlineRow(nodeID: "alpha", displayName: "Alpha", pid: 10, footprintBytes: 1_024)
+        let beta = makeOutlineRow(nodeID: "beta", displayName: "Beta", pid: 11, footprintBytes: 8_192)
+
+        let visibleRows = ProcessListPresentationState().visibleOutlineRows(
+            from: [beta, alpha],
+            mode: .parentTree
+        )
+
+        XCTAssertEqual(visibleRows.map(\.displayName), ["Alpha", "Beta"])
+    }
+
+    func testOutlineExpansionStateRestoresCollapsedBranchesAfterSearch() {
+        var expansionState = OutlineExpansionState()
+        let rows = [makeExpandableOutlineTree()]
+        let validNodeIDs = Set(["root", "child", "grandchild"])
+
+        let initialExpansion = expansionState.expansionTargetNodeIDs(
+            for: .parentTree,
+            visibleRows: rows,
+            validNodeIDs: validNodeIDs,
+            rootNodeIDs: ["root"],
+            isSearchActive: false
+        )
+        XCTAssertEqual(initialExpansion, Set(["root"]))
+
+        expansionState.recordExpanded("child", in: .parentTree)
+        let expandedChild = expansionState.expansionTargetNodeIDs(
+            for: .parentTree,
+            visibleRows: rows,
+            validNodeIDs: validNodeIDs,
+            rootNodeIDs: ["root"],
+            isSearchActive: false
+        )
+        XCTAssertEqual(expandedChild, Set(["root", "child"]))
+
+        expansionState.recordCollapsed("child", in: .parentTree)
+        let searchExpansion = expansionState.expansionTargetNodeIDs(
+            for: .parentTree,
+            visibleRows: rows,
+            validNodeIDs: validNodeIDs,
+            rootNodeIDs: ["root"],
+            isSearchActive: true
+        )
+        XCTAssertEqual(searchExpansion, Set(["root", "child"]))
+
+        let restoredExpansion = expansionState.expansionTargetNodeIDs(
+            for: .parentTree,
+            visibleRows: rows,
+            validNodeIDs: validNodeIDs,
+            rootNodeIDs: ["root"],
+            isSearchActive: false
+        )
+        XCTAssertEqual(restoredExpansion, Set(["root"]))
     }
 
     func testRuntimeGroupSelectionsPersistAndDropWhenGroupDisappears() throws {
@@ -475,6 +547,91 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
             processes: enrichedProcesses,
             groups: runtimeGroups,
             systemMetrics: SystemMetrics()
+        )
+    }
+
+    private func makeOutlineRow(
+        nodeID: String,
+        displayName: String,
+        pid: Int32,
+        footprintBytes: Int64
+    ) -> OutlineRowModel {
+        OutlineRowModel(
+            nodeID: nodeID,
+            target: .process(nodeID),
+            displayName: displayName,
+            subtitle: "PID \(pid)",
+            bundleIdentifier: nil,
+            pid: pid,
+            iconLookupPath: nil,
+            cpuPercent: nil,
+            footprintBytes: footprintBytes,
+            residentBytes: nil,
+            diskReadBytes: nil,
+            diskWriteBytes: nil,
+            memberStableKeys: [nodeID],
+            exclusiveMetrics: nil,
+            explanationText: nil,
+            children: []
+        )
+    }
+
+    private func makeExpandableOutlineTree() -> OutlineRowModel {
+        OutlineRowModel(
+            nodeID: "root",
+            target: .process("root"),
+            displayName: "Root",
+            subtitle: "PID 1",
+            bundleIdentifier: nil,
+            pid: 1,
+            iconLookupPath: nil,
+            cpuPercent: nil,
+            footprintBytes: 3_072,
+            residentBytes: nil,
+            diskReadBytes: nil,
+            diskWriteBytes: nil,
+            memberStableKeys: ["root", "child", "grandchild"],
+            exclusiveMetrics: nil,
+            explanationText: nil,
+            children: [
+                OutlineRowModel(
+                    nodeID: "child",
+                    target: .process("child"),
+                    displayName: "Child",
+                    subtitle: "PID 2",
+                    bundleIdentifier: nil,
+                    pid: 2,
+                    iconLookupPath: nil,
+                    cpuPercent: nil,
+                    footprintBytes: 2_048,
+                    residentBytes: nil,
+                    diskReadBytes: nil,
+                    diskWriteBytes: nil,
+                    memberStableKeys: ["child", "grandchild"],
+                    exclusiveMetrics: nil,
+                    explanationText: nil,
+                    children: [
+                        OutlineRowModel(
+                            nodeID: "grandchild",
+                            target: .process("grandchild"),
+                            displayName: "Grandchild",
+                            subtitle: "PID 3",
+                            bundleIdentifier: nil,
+                            pid: 3,
+                            iconLookupPath: nil,
+                            cpuPercent: nil,
+                            footprintBytes: 1_024,
+                            residentBytes: nil,
+                            diskReadBytes: nil,
+                            diskWriteBytes: nil,
+                            memberStableKeys: ["grandchild"],
+                            exclusiveMetrics: nil,
+                            explanationText: nil,
+                            children: []
+                        )
+                    ]
+                )
+            ]
         )
     }
 }
