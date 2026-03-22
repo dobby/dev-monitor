@@ -651,6 +651,173 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
         XCTAssertEqual(entries.map(\.requestedAction), [.notify, .notify])
     }
 
+    // MARK: - Phase 6 Race/Churn Hardening Tests
+
+    func testDiffWithEmptySnapshotsDoesNotCrash() {
+        let baseTime = Date(timeIntervalSince1970: 20_000)
+        let builder = DefaultSnapshotBuilder()
+        let empty = builder.buildSnapshot(
+            timestamp: baseTime,
+            processes: [],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+        let withProcess = builder.buildSnapshot(
+            timestamp: baseTime.addingTimeInterval(1),
+            processes: [makeProcess(pid: 1, start: baseTime, footprint: 100)],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        let diffFromEmpty = withProcess.diff(from: empty)
+        XCTAssertEqual(diffFromEmpty.added.count, 1)
+        XCTAssertEqual(diffFromEmpty.removed.count, 0)
+
+        let diffToEmpty = empty.diff(from: withProcess)
+        XCTAssertEqual(diffToEmpty.added.count, 0)
+        XCTAssertEqual(diffToEmpty.removed.count, 1)
+
+        let diffBothEmpty = empty.diff(from: empty)
+        XCTAssertEqual(diffBothEmpty.added.count, 0)
+        XCTAssertEqual(diffBothEmpty.removed.count, 0)
+        XCTAssertEqual(diffBothEmpty.metricsChanged.count, 0)
+    }
+
+    func testParentTreeHandlesMissingParentGracefully() {
+        let start = Date(timeIntervalSince1970: 21_000)
+        let orphanWithBadParent = makeProcess(pid: 50, start: start, ppid: 9999, footprint: 100, name: "OrphanChild")
+        let normalRoot = makeProcess(pid: 60, start: start.addingTimeInterval(1), ppid: 1, footprint: 200, name: "Normal")
+
+        let forest = ParentTreeBuilder().buildForest(from: [orphanWithBadParent, normalRoot])
+
+        XCTAssertEqual(forest.count, 2)
+        let orphanNode = forest.first(where: { $0.process.identity.pid == 50 })
+        XCTAssertNotNil(orphanNode)
+        XCTAssertEqual(orphanNode?.disposition, .orphanRoot)
+        XCTAssertTrue(orphanNode?.children.isEmpty ?? false)
+    }
+
+    func testApplicationGroupingWithStaleParentDoesNotCrash() {
+        let start = Date(timeIntervalSince1970: 22_000)
+        let processWithMissingParent = makeAnchoredProcess(
+            pid: 70,
+            start: start,
+            ppid: 8888,
+            executablePath: "/Applications/SomeApp.app/Contents/MacOS/SomeApp",
+            basename: "SomeApp",
+            bundleIdentifier: "com.example.someapp",
+            displayName: "SomeApp",
+            runtimeKind: .app
+        )
+
+        let groups = ApplicationGroupingStrategy().groups(for: [processWithMissingParent])
+        XCTAssertFalse(groups.isEmpty)
+        XCTAssertEqual(groups.first?.memberStableKeys, [processWithMissingParent.identity.stableKey])
+    }
+
+    func testRuntimeAnalyzerHandlesUnavailableLaunchContext() {
+        let analyzer = RuntimeProcessAnalyzer()
+        let process = ProcessSnapshot(
+            identity: ProcessIdentity(
+                pid: 80,
+                startTime: Date(timeIntervalSince1970: 23_000),
+                uid: 501,
+                ppid: 1,
+                pgid: 80,
+                sessionId: 80,
+                executablePath: "/usr/bin/java",
+                basename: "java"
+            ),
+            presentation: ProcessPresentation(displayName: "java")
+        )
+
+        let analysisWithNilContext = analyzer.analyze(process: process, launchContext: nil)
+        XCTAssertEqual(analysisWithNilContext.runtimeKind, .java)
+
+        let analysisWithUnavailableContext = analyzer.analyze(
+            process: process,
+            launchContext: ProcessLaunchContext(
+                commandLine: .unavailable(.exited),
+                currentWorkingDirectory: .unavailable(.exited)
+            )
+        )
+        XCTAssertEqual(analysisWithUnavailableContext.runtimeKind, .java)
+        XCTAssertLessThanOrEqual(analysisWithUnavailableContext.namingConfidence.value, NamingConfidence.low.value)
+    }
+
+    func testHighChurnProcessTurnover() {
+        let baseTime = Date(timeIntervalSince1970: 24_000)
+        let builder = DefaultSnapshotBuilder()
+
+        func makeChurnBatch(offset: Int, count: Int, time: Date) -> [ProcessSnapshot] {
+            (0..<count).map { i in
+                let pid = Int32(offset + i)
+                return makeProcess(
+                    pid: pid,
+                    start: time.addingTimeInterval(Double(offset + i)),
+                    ppid: 1,
+                    footprint: Int64((offset + i) * 100),
+                    name: "churn-\(offset + i)"
+                )
+            }
+        }
+
+        var currentProcesses = makeChurnBatch(offset: 1000, count: 200, time: baseTime)
+        var previousSnapshot = builder.buildSnapshot(
+            timestamp: baseTime,
+            processes: currentProcesses,
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        for iteration in 0..<100 {
+            let removeCount = 50
+            let addOffset = 2000 + iteration * removeCount
+            let time = baseTime.addingTimeInterval(Double(iteration + 1))
+
+            currentProcesses.removeFirst(removeCount)
+            currentProcesses.append(contentsOf: makeChurnBatch(offset: addOffset, count: removeCount, time: time))
+
+            let currentSnapshot = builder.buildSnapshot(
+                timestamp: time,
+                processes: currentProcesses,
+                groups: [],
+                systemMetrics: SystemMetrics()
+            )
+
+            let diff = currentSnapshot.diff(from: previousSnapshot)
+            XCTAssertEqual(diff.added.count, removeCount, "Iteration \(iteration)")
+            XCTAssertEqual(diff.removed.count, removeCount, "Iteration \(iteration)")
+
+            let forest = ParentTreeBuilder().buildForest(from: currentProcesses)
+            XCTAssertEqual(forest.count, currentProcesses.count, "Iteration \(iteration)")
+
+            let groups = ApplicationGroupingStrategy().groups(for: currentProcesses)
+            XCTAssertEqual(groups.count, currentProcesses.count, "Iteration \(iteration)")
+
+            previousSnapshot = currentSnapshot
+        }
+    }
+
+    func testDiffMetricsChangedOnlyIncludesActualChanges() {
+        let baseTime = Date(timeIntervalSince1970: 27_000)
+        let builder = DefaultSnapshotBuilder()
+
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+        let p1Same = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2Changed = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 999)
+
+        let previous = builder.buildSnapshot(timestamp: baseTime, processes: [p1, p2], groups: [], systemMetrics: SystemMetrics())
+        let current = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(2), processes: [p1Same, p2Changed], groups: [], systemMetrics: SystemMetrics())
+
+        let diff = current.diff(from: previous)
+        XCTAssertEqual(diff.added.count, 0)
+        XCTAssertEqual(diff.removed.count, 0)
+        XCTAssertEqual(diff.metricsChanged.count, 1)
+        XCTAssertEqual(diff.metricsChanged.first?.current.footprintBytes, 999)
+    }
+
     private func makeProcess(
         pid: Int32,
         start: Date,

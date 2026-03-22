@@ -634,6 +634,113 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
             ]
         )
     }
+
+    // MARK: - Phase 6 Selection Hardening Tests
+
+    func testSelectionReconcileRemovesStaleTargets() {
+        let baseTime = Date(timeIntervalSince1970: 40_000)
+        let builder = DefaultSnapshotBuilder()
+        let processA = ProcessSnapshot(
+            identity: ProcessIdentity(pid: 10, startTime: baseTime, uid: 501, ppid: 1, pgid: 10, sessionId: 10, executablePath: "/usr/bin/a", basename: "a"),
+            metrics: ProcessMetrics(footprintBytes: 100),
+            presentation: ProcessPresentation(displayName: "A")
+        )
+        let processB = ProcessSnapshot(
+            identity: ProcessIdentity(pid: 20, startTime: baseTime, uid: 501, ppid: 1, pgid: 20, sessionId: 20, executablePath: "/usr/bin/b", basename: "b"),
+            metrics: ProcessMetrics(footprintBytes: 200),
+            presentation: ProcessPresentation(displayName: "B")
+        )
+        let processC = ProcessSnapshot(
+            identity: ProcessIdentity(pid: 30, startTime: baseTime, uid: 501, ppid: 1, pgid: 30, sessionId: 30, executablePath: "/usr/bin/c", basename: "c"),
+            metrics: ProcessMetrics(footprintBytes: 300),
+            presentation: ProcessPresentation(displayName: "C")
+        )
+        let group = GroupSnapshot(
+            groupId: "test-group",
+            groupKind: .application,
+            displayName: "Test Group",
+            memberIdentities: [processA.identity, processB.identity],
+            inclusiveMetrics: ProcessMetrics(footprintBytes: 300)
+        )
+
+        let snapshotWithAll = builder.buildSnapshot(
+            timestamp: baseTime,
+            processes: [processA, processB, processC],
+            groups: [group],
+            systemMetrics: SystemMetrics()
+        )
+
+        var selection = SelectionState()
+        selection.replace(with: [
+            .process(processA.identity.stableKey),
+            .process(processB.identity.stableKey),
+            .group(kind: .application, groupID: "test-group")
+        ])
+        XCTAssertEqual(selection.selectedTargets.count, 3)
+
+        selection.reconcile(with: snapshotWithAll)
+        XCTAssertEqual(selection.selectedTargets.count, 3)
+
+        let snapshotWithoutB = builder.buildSnapshot(
+            timestamp: baseTime.addingTimeInterval(1),
+            processes: [processA, processC],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        selection.reconcile(with: snapshotWithoutB)
+        XCTAssertEqual(selection.selectedTargets.count, 1)
+        XCTAssertTrue(selection.selectedTargets.contains(.process(processA.identity.stableKey)))
+        XCTAssertFalse(selection.selectedTargets.contains(.process(processB.identity.stableKey)))
+        XCTAssertFalse(selection.selectedTargets.contains(.group(kind: .application, groupID: "test-group")))
+    }
+
+    func testSelectionStressUnderRapidChurn() {
+        let baseTime = Date(timeIntervalSince1970: 41_000)
+        let builder = DefaultSnapshotBuilder()
+
+        for round in 0..<50 {
+            let time = baseTime.addingTimeInterval(Double(round))
+            let processes = (0..<20).map { i -> ProcessSnapshot in
+                let pid = Int32(round * 20 + i)
+                return ProcessSnapshot(
+                    identity: ProcessIdentity(pid: pid, startTime: time.addingTimeInterval(Double(i)), uid: 501, ppid: 1, pgid: pid, sessionId: pid, executablePath: "/usr/bin/s-\(pid)", basename: "s-\(pid)"),
+                    metrics: ProcessMetrics(footprintBytes: Int64(i * 100)),
+                    presentation: ProcessPresentation(displayName: "s-\(pid)")
+                )
+            }
+            let snapshot = builder.buildSnapshot(
+                timestamp: time,
+                processes: processes,
+                groups: [],
+                systemMetrics: SystemMetrics()
+            )
+
+            var selection = SelectionState()
+            let visibleTargets = Set(processes.map { SelectionTarget.process($0.identity.stableKey) })
+            let selectedSubset = Set(processes.prefix(5).map { SelectionTarget.process($0.identity.stableKey) })
+            selection.applyVisibleSelection(selectedSubset, visibleTargets: visibleTargets)
+            XCTAssertEqual(selection.selectedTargets.count, 5, "Round \(round)")
+
+            let nextProcesses = Array(processes.dropFirst(10))
+            let nextSnapshot = builder.buildSnapshot(
+                timestamp: time.addingTimeInterval(0.5),
+                processes: nextProcesses,
+                groups: [],
+                systemMetrics: SystemMetrics()
+            )
+            selection.reconcile(with: nextSnapshot)
+
+            for target in selection.selectedTargets {
+                if case let .process(stableKey) = target {
+                    XCTAssertTrue(
+                        nextSnapshot.sortedProcesses.contains(where: { $0.identity.stableKey == stableKey }),
+                        "Round \(round): selection contains stale key \(stableKey)"
+                    )
+                }
+            }
+        }
+    }
 }
 
 private final class TriggerRecordingActionExecutor: ActionExecutor {
