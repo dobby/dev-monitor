@@ -569,6 +569,24 @@ struct InspectorModel: Equatable {
     var currentWorkingDirectory: InspectorContextState
     var copyPathValue: String?
     var copyCommandLineValue: String?
+    var isWatched: Bool = false
+    var watchToggleEnabled: Bool = false
+    var diffSummary: DiffSummaryModel?
+}
+
+struct DiffSummaryModel: Equatable {
+    var addedCount: Int
+    var removedCount: Int
+    var topGrowth: [(name: String, delta: String)]
+    var historySpan: String
+
+    static func == (lhs: DiffSummaryModel, rhs: DiffSummaryModel) -> Bool {
+        lhs.addedCount == rhs.addedCount
+            && lhs.removedCount == rhs.removedCount
+            && lhs.historySpan == rhs.historySpan
+            && lhs.topGrowth.count == rhs.topGrowth.count
+            && zip(lhs.topGrowth, rhs.topGrowth).allSatisfy { $0.name == $1.name && $0.delta == $1.delta }
+    }
 }
 
 struct ProcessListRenderState {
@@ -614,6 +632,7 @@ protocol InspectorViewControllerDelegate: AnyObject {
     func inspectorViewControllerDidRequestCopyPath(_ controller: InspectorViewController)
     func inspectorViewControllerDidRequestCopyCommandLine(_ controller: InspectorViewController)
     func inspectorViewController(_ controller: InspectorViewController, didRequestAction action: RuleActionKind)
+    func inspectorViewControllerDidRequestToggleWatch(_ controller: InspectorViewController)
 }
 
 final class PlaceholderViewController: NSSplitViewController {
@@ -631,6 +650,8 @@ final class PlaceholderViewController: NSSplitViewController {
     private var selectedMode: SidebarViewMode = .flat
     private var selectionState = SelectionState()
     private var presentationState = ProcessListPresentationState()
+    private(set) var watchList = WatchList()
+    private var snapshotHistory = SnapshotHistoryBuffer(capacity: 60)
     private var pauseState = RefreshPauseState()
     private var launchContextCache: [String: ProcessLaunchContext] = [:]
     private var loadingLaunchContextStableKey: String?
@@ -725,6 +746,8 @@ final class PlaceholderViewController: NSSplitViewController {
 
     private func applyOutput(_ output: LiveSnapshotOutput) {
         currentOutput = output
+        snapshotHistory.push(output.snapshot)
+        watchList.reconcile(with: output.snapshot)
         rulesCoordinator.updateSnapshot(output.snapshot)
         selectionState.reconcile(with: output.snapshot)
         lastFeedError = nil
@@ -737,6 +760,7 @@ final class PlaceholderViewController: NSSplitViewController {
         rebuildList()
         refreshInspector()
         requestLaunchContextIfNeeded()
+        updateFeedPrioritizedKeys()
     }
 
     private func rebuildList() {
@@ -839,7 +863,8 @@ final class PlaceholderViewController: NSSplitViewController {
                 commandLine: .unavailable("Select a single process to load launch context."),
                 currentWorkingDirectory: .unavailable("Select a single process to load launch context."),
                 copyPathValue: nil,
-                copyCommandLineValue: nil
+                copyCommandLineValue: nil,
+                diffSummary: makeDiffSummaryModel()
             )
         }
 
@@ -1333,7 +1358,39 @@ final class PlaceholderViewController: NSSplitViewController {
             commandLine: commandLineState,
             currentWorkingDirectory: currentWorkingDirectoryState,
             copyPathValue: process.identity.executablePath.isEmpty ? nil : process.identity.executablePath,
-            copyCommandLineValue: copyCommandLineValue
+            copyCommandLineValue: copyCommandLineValue,
+            isWatched: watchList.isWatched(stableKey: process.identity.stableKey),
+            watchToggleEnabled: true
+        )
+    }
+
+    private func makeDiffSummaryModel() -> DiffSummaryModel? {
+        guard let diff = snapshotHistory.diffFromOldest(),
+              let oldest = snapshotHistory.oldest,
+              let newest = snapshotHistory.newest else {
+            return nil
+        }
+        let elapsed = newest.timestamp.timeIntervalSince(oldest.timestamp)
+        let spanText: String
+        if elapsed < 60 {
+            spanText = String(format: "%.0fs", elapsed)
+        } else {
+            spanText = String(format: "%.1f min", elapsed / 60)
+        }
+
+        let topGrowth = diff.biggestFootprintGrowth.prefix(5).compactMap { delta -> (name: String, delta: String)? in
+            let growth = (delta.current.footprintBytes ?? 0) - (delta.previous.footprintBytes ?? 0)
+            guard growth > 0 else { return nil }
+            let process = currentOutput.snapshot.sortedProcesses.first(where: { $0.identity.stableKey == delta.stableKey })
+            let name = process?.presentation.displayName ?? delta.stableKey
+            return (name: name, delta: formatBytes(growth))
+        }
+
+        return DiffSummaryModel(
+            addedCount: diff.added.count,
+            removedCount: diff.removed.count,
+            topGrowth: topGrowth,
+            historySpan: spanText
         )
     }
 
@@ -1345,6 +1402,16 @@ final class PlaceholderViewController: NSSplitViewController {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(value, forType: .string)
+    }
+
+    private func updateFeedPrioritizedKeys() {
+        var keys = watchList.watchedStableKeys
+        for target in currentVisibleTargets {
+            if case let .process(stableKey) = target {
+                keys.insert(stableKey)
+            }
+        }
+        (snapshotFeed as? LiveSnapshotFeed)?.prioritizedStableKeys = keys
     }
 
     private func selectedProcessesForActions() -> [ProcessSnapshot] {
@@ -1418,6 +1485,11 @@ final class PlaceholderViewController: NSSplitViewController {
         return lines.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
+    func setMode(_ mode: SidebarViewMode) {
+        selectedMode = mode
+        rebuildList()
+    }
+
     func showRulesWindow() {
         let parentWindow = view.window
         rulesWindowController.showWindow(parentWindow)
@@ -1428,6 +1500,64 @@ final class PlaceholderViewController: NSSplitViewController {
     func exportRulesWindowPNG(to path: String) throws {
         showRulesWindow()
         try rulesWindowController.exportWindowPNG(to: path)
+    }
+
+    func exportDiagnostics() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "DevMonitor-Diagnostics-\(diagnosticsTimestamp())"
+        panel.canCreateDirectories = true
+        panel.prompt = "Export"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let environment = DiagnosticsEnvironmentSummary(
+            macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString,
+            processCount: currentOutput.snapshot.sortedProcesses.count,
+            thermalState: "\(ProcessInfo.processInfo.thermalState.rawValue)",
+            memoryPressureState: currentOutput.snapshot.systemMetrics.memoryPressureState ?? "unknown",
+            appUptime: ProcessInfo.processInfo.systemUptime
+        )
+
+        do {
+            try DiagnosticsExporter.export(
+                snapshot: currentOutput.snapshot,
+                rules: rulesCoordinator.rules,
+                auditEntries: rulesCoordinator.auditEntries,
+                watchList: watchList,
+                diff: snapshotHistory.diffFromOldest(),
+                environment: environment,
+                to: url
+            )
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
+        }
+    }
+
+    func writeDiagnosticsBundle(to path: String) throws {
+        let url = URL(fileURLWithPath: path)
+        let environment = DiagnosticsEnvironmentSummary(
+            macOSVersion: ProcessInfo.processInfo.operatingSystemVersionString,
+            processCount: currentOutput.snapshot.sortedProcesses.count,
+            thermalState: "\(ProcessInfo.processInfo.thermalState.rawValue)",
+            memoryPressureState: currentOutput.snapshot.systemMetrics.memoryPressureState ?? "unknown",
+            appUptime: ProcessInfo.processInfo.systemUptime
+        )
+        try DiagnosticsExporter.export(
+            snapshot: currentOutput.snapshot,
+            rules: rulesCoordinator.rules,
+            auditEntries: rulesCoordinator.auditEntries,
+            watchList: watchList,
+            diff: snapshotHistory.diffFromOldest(),
+            environment: environment,
+            to: url
+        )
+    }
+
+    private func diagnosticsTimestamp() -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return formatter.string(from: Date())
     }
 }
 
@@ -1483,6 +1613,20 @@ extension PlaceholderViewController: InspectorViewControllerDelegate {
     func inspectorViewController(_ controller: InspectorViewController, didRequestAction action: RuleActionKind) {
         _ = controller
         executeRequestedAction(action)
+    }
+
+    func inspectorViewControllerDidRequestToggleWatch(_ controller: InspectorViewController) {
+        _ = controller
+        for target in selectionState.selectedTargets {
+            if case let .process(stableKey) = target {
+                if watchList.isWatched(stableKey: stableKey) {
+                    watchList.unwatch(stableKey: stableKey)
+                } else {
+                    watchList.watch(stableKey: stableKey)
+                }
+            }
+        }
+        refreshInspector()
     }
 }
 
@@ -2426,6 +2570,8 @@ final class InspectorViewController: NSViewController {
     private let workingDirectoryView = InspectorFieldView(title: "Current Working Directory")
     private let detailScrollView = NSScrollView()
     private let detailDocumentView = NSView(frame: .zero)
+    private lazy var watchToggleButton = makeActionButton(title: "Watch", action: #selector(toggleWatch))
+    private let diffSummaryView = InspectorFieldView(title: "Snapshot Diff")
 
     override func loadView() {
         view = NSView(frame: .zero)
@@ -2442,7 +2588,7 @@ final class InspectorViewController: NSViewController {
         copyCommandLineButton.target = self
         copyCommandLineButton.action = #selector(copyCommandLine)
 
-        let actionsStack = NSStackView(views: [copyPathButton, copyCommandLineButton])
+        let actionsStack = NSStackView(views: [copyPathButton, copyCommandLineButton, watchToggleButton])
         actionsStack.orientation = .horizontal
         actionsStack.spacing = 8
         actionsStack.alignment = .centerY
@@ -2492,7 +2638,8 @@ final class InspectorViewController: NSViewController {
             rawNameView,
             namingConfidenceView,
             commandLineView,
-            workingDirectoryView
+            workingDirectoryView,
+            diffSummaryView
         ])
         detailStack.orientation = .vertical
         detailStack.spacing = 12
@@ -2567,6 +2714,21 @@ final class InspectorViewController: NSViewController {
         workingDirectoryView.value = displayValue(for: model.currentWorkingDirectory)
         copyPathButton.isEnabled = model.copyPathValue != nil
         copyCommandLineButton.isEnabled = model.copyCommandLineValue != nil
+        watchToggleButton.isHidden = !model.watchToggleEnabled
+        watchToggleButton.title = model.isWatched ? "Unwatch" : "Watch"
+        if let diff = model.diffSummary {
+            diffSummaryView.isHidden = false
+            var lines: [String] = []
+            lines.append("\(diff.historySpan)")
+            if diff.addedCount > 0 { lines.append("+\(diff.addedCount) new") }
+            if diff.removedCount > 0 { lines.append("-\(diff.removedCount) exited") }
+            for (name, delta) in diff.topGrowth.prefix(3) {
+                lines.append("\(name): \(delta)")
+            }
+            diffSummaryView.value = lines.joined(separator: "\n")
+        } else {
+            diffSummaryView.isHidden = true
+        }
         representedObject = model
     }
 
@@ -2620,6 +2782,11 @@ final class InspectorViewController: NSViewController {
     @objc
     private func triggerKillTree() {
         delegate?.inspectorViewController(self, didRequestAction: .killTree)
+    }
+
+    @objc
+    private func toggleWatch() {
+        delegate?.inspectorViewControllerDidRequestToggleWatch(self)
     }
 }
 

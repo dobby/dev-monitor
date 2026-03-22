@@ -799,6 +799,114 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
         }
     }
 
+    // MARK: - Phase 6 Watch List and Snapshot History Tests
+
+    func testWatchListAddRemoveAndReconcile() {
+        let baseTime = Date(timeIntervalSince1970: 28_000)
+        let builder = DefaultSnapshotBuilder()
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+
+        var watchList = WatchList()
+        XCTAssertTrue(watchList.isEmpty)
+
+        watchList.watch(stableKey: p1.identity.stableKey)
+        watchList.watch(stableKey: p2.identity.stableKey)
+        XCTAssertTrue(watchList.isWatched(stableKey: p1.identity.stableKey))
+        XCTAssertTrue(watchList.isWatched(stableKey: p2.identity.stableKey))
+        XCTAssertEqual(watchList.watchedStableKeys.count, 2)
+
+        watchList.unwatch(stableKey: p1.identity.stableKey)
+        XCTAssertFalse(watchList.isWatched(stableKey: p1.identity.stableKey))
+        XCTAssertTrue(watchList.isWatched(stableKey: p2.identity.stableKey))
+
+        let snapshotWithoutP2 = builder.buildSnapshot(
+            timestamp: baseTime.addingTimeInterval(2),
+            processes: [p1],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+        watchList.reconcile(with: snapshotWithoutP2)
+        XCTAssertTrue(watchList.isEmpty)
+    }
+
+    func testSnapshotHistoryBufferPushAndAccess() {
+        let baseTime = Date(timeIntervalSince1970: 29_000)
+        let builder = DefaultSnapshotBuilder()
+
+        var buffer = SnapshotHistoryBuffer(capacity: 3)
+        XCTAssertNil(buffer.oldest)
+        XCTAssertNil(buffer.newest)
+        XCTAssertEqual(buffer.count, 0)
+
+        let s1 = builder.buildSnapshot(timestamp: baseTime, processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s1"]))
+        buffer.push(s1)
+        XCTAssertEqual(buffer.count, 1)
+        XCTAssertEqual(buffer.oldest?.systemMetrics.notes, ["s1"])
+        XCTAssertEqual(buffer.newest?.systemMetrics.notes, ["s1"])
+
+        let s2 = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(1), processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s2"]))
+        buffer.push(s2)
+        XCTAssertEqual(buffer.count, 2)
+        XCTAssertEqual(buffer.oldest?.systemMetrics.notes, ["s1"])
+        XCTAssertEqual(buffer.newest?.systemMetrics.notes, ["s2"])
+
+        let s3 = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(2), processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s3"]))
+        buffer.push(s3)
+        XCTAssertEqual(buffer.count, 3)
+
+        let s4 = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(3), processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s4"]))
+        buffer.push(s4)
+        XCTAssertEqual(buffer.count, 3)
+        XCTAssertEqual(buffer.oldest?.systemMetrics.notes, ["s2"])
+        XCTAssertEqual(buffer.newest?.systemMetrics.notes, ["s4"])
+    }
+
+    func testSnapshotHistoryBufferDiffFromOldest() {
+        let baseTime = Date(timeIntervalSince1970: 30_000)
+        let builder = DefaultSnapshotBuilder()
+
+        var buffer = SnapshotHistoryBuffer(capacity: 10)
+        XCTAssertNil(buffer.diffFromOldest())
+
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        buffer.push(builder.buildSnapshot(timestamp: baseTime, processes: [p1], groups: [], systemMetrics: SystemMetrics()))
+        XCTAssertNil(buffer.diffFromOldest())
+
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+        let p1Updated = makeProcess(pid: 1, start: baseTime, footprint: 500)
+        buffer.push(builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(1), processes: [p1Updated, p2], groups: [], systemMetrics: SystemMetrics()))
+
+        let diff = buffer.diffFromOldest()
+        XCTAssertNotNil(diff)
+        XCTAssertEqual(diff?.added.count, 1)
+        XCTAssertEqual(diff?.removed.count, 0)
+        XCTAssertEqual(diff?.metricsChanged.count, 1)
+    }
+
+    func testAppSnapshotDiffBiggestGrowthRanking() {
+        let baseTime = Date(timeIntervalSince1970: 31_000)
+        let builder = DefaultSnapshotBuilder()
+
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+        let p3 = makeProcess(pid: 3, start: baseTime.addingTimeInterval(2), footprint: 300)
+
+        let p1Grown = makeProcess(pid: 1, start: baseTime, footprint: 150)
+        let p2Grown = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 900)
+        let p3Grown = makeProcess(pid: 3, start: baseTime.addingTimeInterval(2), footprint: 500)
+
+        let previous = builder.buildSnapshot(timestamp: baseTime, processes: [p1, p2, p3], groups: [], systemMetrics: SystemMetrics())
+        let current = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(3), processes: [p1Grown, p2Grown, p3Grown], groups: [], systemMetrics: SystemMetrics())
+
+        let diff = current.diff(from: previous)
+        let ranked = diff.biggestFootprintGrowth
+        XCTAssertEqual(ranked.count, 3)
+        XCTAssertEqual(ranked[0].stableKey, p2.identity.stableKey)
+        XCTAssertEqual(ranked[1].stableKey, p3.identity.stableKey)
+        XCTAssertEqual(ranked[2].stableKey, p1.identity.stableKey)
+    }
+
     func testDiffMetricsChangedOnlyIncludesActualChanges() {
         let baseTime = Date(timeIntervalSince1970: 27_000)
         let builder = DefaultSnapshotBuilder()
@@ -950,6 +1058,78 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
                 return ProjectRootPathStatus(exists: false, isDirectory: false)
             }
         )
+    }
+
+    // MARK: - Phase 6 Task 4: Diagnostics Export
+
+    func testDiagnosticsExporterCreatesAllFiles() throws {
+        let start = Date()
+        var processes: [ProcessSnapshot] = []
+        for i in 0..<5 {
+            let p = makeProcess(pid: Int32(100 + i), start: start, footprint: Int64(1_000_000 * (i + 1)), name: "proc-\(i)")
+            processes.append(p)
+        }
+        let builder = DefaultSnapshotBuilder()
+        let snapshot = builder.buildSnapshot(
+            timestamp: start,
+            processes: processes,
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        let rules = [KillRule(matcher: .exactName("proc-0"), action: .notify)]
+        let entry = ActionAuditEntry(
+            timestamp: start,
+            source: "test",
+            ruleID: nil,
+            ruleName: "test-rule",
+            trigger: nil,
+            targetStableKey: processes[0].identity.stableKey,
+            targetPID: 100,
+            targetDisplayName: "proc-0",
+            requestedAction: .notify,
+            result: .executed,
+            detail: "Test audit entry"
+        )
+        let audit = [entry]
+        var watchList = WatchList()
+        watchList.watch(stableKey: processes[0].identity.stableKey)
+
+        let environment = DiagnosticsEnvironmentSummary(
+            macOSVersion: "15.0",
+            processCount: 5,
+            thermalState: "nominal",
+            memoryPressureState: "normal",
+            appUptime: 120.0
+        )
+
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("diagnostics-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        try DiagnosticsExporter.export(
+            snapshot: snapshot,
+            rules: rules,
+            auditEntries: audit,
+            watchList: watchList,
+            diff: nil,
+            environment: environment,
+            to: tmpDir
+        )
+
+        let expectedFiles = ["snapshot.json", "rules.json", "audit-log.json", "watch-list.json", "environment.json"]
+        for file in expectedFiles {
+            let fileURL = tmpDir.appendingPathComponent(file)
+            XCTAssertTrue(
+                FileManager.default.fileExists(atPath: fileURL.path),
+                "Expected \(file) to exist in diagnostics bundle"
+            )
+            let data = try Data(contentsOf: fileURL)
+            XCTAssertTrue(data.count > 2, "\(file) should contain valid JSON data")
+        }
+
+        // snapshot-diff.json should NOT exist since we passed nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: tmpDir.appendingPathComponent("snapshot-diff.json").path))
     }
 }
 

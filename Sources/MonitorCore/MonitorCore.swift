@@ -2693,6 +2693,101 @@ public struct AppSnapshotDiff: Codable, Hashable, Sendable {
     }
 }
 
+// MARK: - Watch List and Snapshot History (Phase 6)
+
+public struct WatchList: Codable, Hashable, Sendable {
+    public private(set) var watchedStableKeys: Set<String>
+
+    public init(watchedStableKeys: Set<String> = []) {
+        self.watchedStableKeys = watchedStableKeys
+    }
+
+    public mutating func watch(stableKey: String) {
+        watchedStableKeys.insert(stableKey)
+    }
+
+    public mutating func unwatch(stableKey: String) {
+        watchedStableKeys.remove(stableKey)
+    }
+
+    public func isWatched(stableKey: String) -> Bool {
+        watchedStableKeys.contains(stableKey)
+    }
+
+    public mutating func reconcile(with snapshot: AppSnapshot) {
+        let validKeys = Set(snapshot.sortedProcesses.map(\.identity.stableKey))
+        watchedStableKeys.formIntersection(validKeys)
+    }
+
+    public var isEmpty: Bool {
+        watchedStableKeys.isEmpty
+    }
+}
+
+public struct SnapshotHistoryBuffer: Sendable {
+    private var buffer: [AppSnapshot]
+    private var head: Int
+    private let capacity: Int
+    public private(set) var count: Int
+
+    public init(capacity: Int = 60) {
+        self.capacity = max(capacity, 1)
+        self.buffer = []
+        self.buffer.reserveCapacity(self.capacity)
+        self.head = 0
+        self.count = 0
+    }
+
+    public mutating func push(_ snapshot: AppSnapshot) {
+        if buffer.count < capacity {
+            buffer.append(snapshot)
+        } else {
+            buffer[head] = snapshot
+        }
+        head = (head + 1) % capacity
+        count = min(count + 1, capacity)
+    }
+
+    public var oldest: AppSnapshot? {
+        guard count > 0 else { return nil }
+        if buffer.count < capacity {
+            return buffer.first
+        }
+        return buffer[head % capacity]
+    }
+
+    public var newest: AppSnapshot? {
+        guard count > 0 else { return nil }
+        let index = (head - 1 + capacity) % capacity
+        return buffer[index]
+    }
+
+    public func diffFromOldest() -> AppSnapshotDiff? {
+        guard let newest = newest, let oldest = oldest, count > 1 else {
+            return nil
+        }
+        return newest.diff(from: oldest)
+    }
+}
+
+extension AppSnapshotDiff {
+    public var biggestFootprintGrowth: [SnapshotMetricDelta] {
+        metricsChanged.sorted { lhs, rhs in
+            let lhsDelta = (lhs.current.footprintBytes ?? 0) - (lhs.previous.footprintBytes ?? 0)
+            let rhsDelta = (rhs.current.footprintBytes ?? 0) - (rhs.previous.footprintBytes ?? 0)
+            return lhsDelta > rhsDelta
+        }
+    }
+
+    public var biggestCPUGrowth: [SnapshotMetricDelta] {
+        metricsChanged.sorted { lhs, rhs in
+            let lhsDelta = (lhs.current.cpuPercent ?? 0) - (lhs.previous.cpuPercent ?? 0)
+            let rhsDelta = (rhs.current.cpuPercent ?? 0) - (rhs.previous.cpuPercent ?? 0)
+            return lhsDelta > rhsDelta
+        }
+    }
+}
+
 public struct ExportedProcessSnapshot: Codable, Hashable, Sendable {
     public var stableKey: String
     public var pid: Int32
@@ -4032,6 +4127,80 @@ private enum ApplicationGroupAnchor: Hashable, Sendable {
         case let .singleton(stableKey):
             return stableKey
         }
+    }
+}
+
+// MARK: - Diagnostics Export
+
+public struct DiagnosticsEnvironmentSummary: Codable, Sendable {
+    public var macOSVersion: String
+    public var processCount: Int
+    public var thermalState: String
+    public var memoryPressureState: String
+    public var appUptime: TimeInterval
+
+    public init(
+        macOSVersion: String,
+        processCount: Int,
+        thermalState: String,
+        memoryPressureState: String,
+        appUptime: TimeInterval
+    ) {
+        self.macOSVersion = macOSVersion
+        self.processCount = processCount
+        self.thermalState = thermalState
+        self.memoryPressureState = memoryPressureState
+        self.appUptime = appUptime
+    }
+}
+
+public enum DiagnosticsExporter {
+    public static func export(
+        snapshot: AppSnapshot,
+        rules: [KillRule],
+        auditEntries: [ActionAuditEntry],
+        watchList: WatchList,
+        diff: AppSnapshotDiff?,
+        environment: DiagnosticsEnvironmentSummary,
+        to directory: URL
+    ) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+
+        try SnapshotExportEncoder.encode(snapshot: snapshot)
+            .write(to: directory.appendingPathComponent("snapshot.json"), options: .atomic)
+
+        try encoder.encode(rules)
+            .write(to: directory.appendingPathComponent("rules.json"), options: .atomic)
+
+        try encoder.encode(auditEntries)
+            .write(to: directory.appendingPathComponent("audit-log.json"), options: .atomic)
+
+        try encoder.encode(watchList)
+            .write(to: directory.appendingPathComponent("watch-list.json"), options: .atomic)
+
+        if let diff {
+            try encoder.encode(ExportableSnapshotDiff(diff))
+                .write(to: directory.appendingPathComponent("snapshot-diff.json"), options: .atomic)
+        }
+
+        try encoder.encode(environment)
+            .write(to: directory.appendingPathComponent("environment.json"), options: .atomic)
+    }
+}
+
+private struct ExportableSnapshotDiff: Codable {
+    var addedCount: Int
+    var removedCount: Int
+    var metricsChangedCount: Int
+
+    init(_ diff: AppSnapshotDiff) {
+        addedCount = diff.added.count
+        removedCount = diff.removed.count
+        metricsChangedCount = diff.metricsChanged.count
     }
 }
 
