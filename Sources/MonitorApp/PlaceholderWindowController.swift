@@ -8,15 +8,13 @@ final class PlaceholderWindowController: NSWindowController {
         initialOutput: LiveSnapshotOutput,
         snapshotFeed: SnapshotFeed,
         launchContextProvider: ProcessLaunchContextProvider,
-        rulesCoordinator: RulesCoordinator,
-        initialMode: SidebarViewMode = .flat
+        rulesCoordinator: RulesCoordinator
     ) {
         let contentViewController = PlaceholderViewController(
             initialOutput: initialOutput,
             snapshotFeed: snapshotFeed,
             launchContextProvider: launchContextProvider,
-            rulesCoordinator: rulesCoordinator,
-            initialMode: initialMode
+            rulesCoordinator: rulesCoordinator
         )
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1320, height: 820),

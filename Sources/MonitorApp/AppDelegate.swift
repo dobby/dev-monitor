@@ -949,8 +949,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 initialOutput: initialOutput,
                 snapshotFeed: snapshotFeed,
                 launchContextProvider: launchContextProvider,
-                rulesCoordinator: rulesCoordinator,
-                initialMode: launchConfiguration.initialViewMode
+                rulesCoordinator: rulesCoordinator
             )
             controller.showWindow(nil)
             windowController = controller
@@ -985,8 +984,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 initialOutput: fallbackOutput,
                 snapshotFeed: snapshotFeed,
                 launchContextProvider: launchContextProvider,
-                rulesCoordinator: rulesCoordinator,
-                initialMode: launchConfiguration.initialViewMode
+                rulesCoordinator: rulesCoordinator
             )
             controller.showWindow(nil)
             windowController = controller
@@ -1223,18 +1221,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let vc = controller.contentViewController as? PlaceholderViewController
 
-        // Export screenshots for each view mode
-        let modes: [(SidebarViewMode, String)] = [
-            (.flat, "p6-flat-list.png"),
-            (.parentTree, "p6-parent-tree.png"),
-            (.applicationGroups, "p6-app-groups.png"),
-            (.runtimeGroups, "p6-runtime-groups.png")
-        ]
-        for (mode, filename) in modes {
-            vc?.setMode(mode)
-            controller.window?.displayIfNeeded()
-            try controller.exportWindowPNG(to: directoryURL.appendingPathComponent(filename).path)
-        }
+        // Export screenshot of process list
+        controller.window?.displayIfNeeded()
+        try controller.exportWindowPNG(to: directoryURL.appendingPathComponent("p6-process-list.png").path)
 
         // Export diagnostics bundle
         let diagnosticsDir = directoryURL.appendingPathComponent("p6-t4-diagnostics-sample")
@@ -1451,7 +1440,7 @@ struct LaunchConfiguration {
     var exportPhase5GoldensDirectory: String?
     var exportDiagnosticsPath: String?
     var exportPhase6GoldensDirectory: String?
-    var initialViewMode: SidebarViewMode = .flat
+    // initialViewMode removed — flat-only list with sidebar filters
 
     static func fromCommandLine(arguments: [String] = CommandLine.arguments) -> LaunchConfiguration {
         var configuration = LaunchConfiguration()
@@ -1501,9 +1490,7 @@ struct LaunchConfiguration {
                 }
             case "--initial-view-mode":
                 index += 1
-                if index < arguments.count {
-                    configuration.initialViewMode = SidebarViewMode(commandLineValue: arguments[index]) ?? .flat
-                }
+                // Flag kept for backwards compatibility but no longer used
             default:
                 break
             }

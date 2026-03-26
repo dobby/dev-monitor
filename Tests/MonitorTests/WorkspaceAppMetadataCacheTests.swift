@@ -159,209 +159,6 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
         XCTAssertFalse(pauseState.hasPendingOutput)
     }
 
-    func testSelectionTotalsDeduplicateOverlappingApplicationGroupAndMemberSelections() {
-        let snapshot = MockSnapshotCatalog.placeholderSnapshot
-        let group = snapshot.applicationGroups[0]
-        let rootStableKey = group.rootIdentity?.stableKey ?? group.memberStableKeys[0]
-
-        var selectionState = SelectionState()
-        selectionState.replace(with: [
-            .group(kind: .application, groupID: group.groupId),
-            .process(rootStableKey)
-        ])
-
-        let memberStableKeysByTarget: [SelectionTarget: Set<String>] = [
-            .group(kind: .application, groupID: group.groupId): Set(group.memberStableKeys),
-            .process(rootStableKey): Set([rootStableKey])
-        ]
-
-        let totals = SelectionTotalsCalculator().totals(
-            selectionState: selectionState,
-            snapshot: snapshot,
-            visibleTargets: Set(memberStableKeysByTarget.keys),
-            memberStableKeysByTarget: memberStableKeysByTarget
-        )
-
-        XCTAssertEqual(totals.selectedCount, 2)
-        XCTAssertEqual(totals.footprint, .value("224 MB"))
-        XCTAssertEqual(totals.cpu, .value("1.8%"))
-    }
-
-    func testHierarchicalSearchRetainsAncestorChain() throws {
-        let root = OutlineRowModel(
-            nodeID: "root",
-            target: .process("root"),
-            displayName: "Browser",
-            subtitle: "PID 1",
-            bundleIdentifier: "com.example.browser",
-            pid: 1,
-            iconLookupPath: nil,
-            cpuPercent: 12,
-            footprintBytes: 4_096,
-            residentBytes: 2_048,
-            diskReadBytes: nil,
-            diskWriteBytes: nil,
-            memberStableKeys: ["root", "child"],
-            exclusiveMetrics: nil,
-            explanationText: nil,
-            children: [
-                OutlineRowModel(
-                    nodeID: "child",
-                    target: .process("child"),
-                    displayName: "Browser Helper",
-                    subtitle: "renderer",
-                    bundleIdentifier: nil,
-                    pid: 2,
-                    iconLookupPath: nil,
-                    cpuPercent: 4,
-                    footprintBytes: 2_048,
-                    residentBytes: 1_024,
-                    diskReadBytes: nil,
-                    diskWriteBytes: nil,
-                    memberStableKeys: ["child"],
-                    exclusiveMetrics: nil,
-                    explanationText: nil,
-                    children: []
-                )
-            ]
-        )
-
-        var presentation = ProcessListPresentationState()
-        presentation.searchQuery = "renderer"
-
-        let visibleRows = presentation.visibleOutlineRows(from: [root], mode: .parentTree)
-        let visibleRoot = try XCTUnwrap(visibleRows.first)
-
-        XCTAssertEqual(visibleRows.count, 1)
-        XCTAssertEqual(visibleRoot.displayName, "Browser")
-        XCTAssertEqual(visibleRoot.children.map(\.displayName), ["Browser Helper"])
-    }
-
-    func testProcessListPresentationStateSeparatesFlatAndHierarchicalSortDefaults() {
-        var presentation = ProcessListPresentationState()
-
-        XCTAssertEqual(presentation.sortState(for: .flat), .default)
-        XCTAssertEqual(presentation.sortState(for: .parentTree), .hierarchyDefault)
-        XCTAssertEqual(presentation.sortState(for: .applicationGroups), .hierarchyDefault)
-        XCTAssertEqual(presentation.sortState(for: .runtimeGroups), .hierarchyDefault)
-
-        presentation.setSortState(ProcessSortState(field: .cpu, ascending: false), for: .flat)
-        presentation.setSortState(ProcessSortState(field: .pid, ascending: true), for: .parentTree)
-
-        XCTAssertEqual(presentation.sortState(for: .flat), ProcessSortState(field: .cpu, ascending: false))
-        XCTAssertEqual(presentation.sortState(for: .parentTree), ProcessSortState(field: .pid, ascending: true))
-        XCTAssertEqual(presentation.sortState(for: .applicationGroups), .hierarchyDefault)
-    }
-
-    func testHierarchicalModesDefaultToStableNameOrdering() {
-        let alpha = makeOutlineRow(nodeID: "alpha", displayName: "Alpha", pid: 10, footprintBytes: 1_024)
-        let beta = makeOutlineRow(nodeID: "beta", displayName: "Beta", pid: 11, footprintBytes: 8_192)
-
-        let visibleRows = ProcessListPresentationState().visibleOutlineRows(
-            from: [beta, alpha],
-            mode: .parentTree
-        )
-
-        XCTAssertEqual(visibleRows.map(\.displayName), ["Alpha", "Beta"])
-    }
-
-    func testOutlineExpansionStateRestoresCollapsedBranchesAfterSearch() {
-        var expansionState = OutlineExpansionState()
-        let rows = [makeExpandableOutlineTree()]
-        let validNodeIDs = Set(["root", "child", "grandchild"])
-
-        let initialExpansion = expansionState.expansionTargetNodeIDs(
-            for: .parentTree,
-            visibleRows: rows,
-            validNodeIDs: validNodeIDs,
-            rootNodeIDs: ["root"],
-            isSearchActive: false
-        )
-        XCTAssertEqual(initialExpansion, Set(["root"]))
-
-        expansionState.recordExpanded("child", in: .parentTree)
-        let expandedChild = expansionState.expansionTargetNodeIDs(
-            for: .parentTree,
-            visibleRows: rows,
-            validNodeIDs: validNodeIDs,
-            rootNodeIDs: ["root"],
-            isSearchActive: false
-        )
-        XCTAssertEqual(expandedChild, Set(["root", "child"]))
-
-        expansionState.recordCollapsed("child", in: .parentTree)
-        let searchExpansion = expansionState.expansionTargetNodeIDs(
-            for: .parentTree,
-            visibleRows: rows,
-            validNodeIDs: validNodeIDs,
-            rootNodeIDs: ["root"],
-            isSearchActive: true
-        )
-        XCTAssertEqual(searchExpansion, Set(["root", "child"]))
-
-        let restoredExpansion = expansionState.expansionTargetNodeIDs(
-            for: .parentTree,
-            visibleRows: rows,
-            validNodeIDs: validNodeIDs,
-            rootNodeIDs: ["root"],
-            isSearchActive: false
-        )
-        XCTAssertEqual(restoredExpansion, Set(["root"]))
-    }
-
-    func testRuntimeGroupSelectionsPersistAndDropWhenGroupDisappears() throws {
-        let snapshot = makeRuntimeGroupingSnapshot()
-        let runtimeGroup = try XCTUnwrap(snapshot.runtimeGroups.first(where: { $0.displayName == "NPM Dev" }))
-        let runtimeTarget = SelectionTarget.group(kind: .runtime, groupID: runtimeGroup.groupId)
-
-        var selectionState = SelectionState()
-        selectionState.replace(with: [runtimeTarget])
-        selectionState.reconcile(with: snapshot)
-        XCTAssertEqual(selectionState.selectedTargets, Set([runtimeTarget]))
-
-        let filteredSnapshot = DefaultSnapshotBuilder().buildSnapshot(
-            timestamp: snapshot.timestamp.addingTimeInterval(1),
-            processes: snapshot.sortedProcesses.filter { !runtimeGroup.memberStableKeys.contains($0.identity.stableKey) },
-            groups: snapshot.runtimeGroups.filter { $0.groupId != runtimeGroup.groupId },
-            systemMetrics: SystemMetrics()
-        )
-        selectionState.reconcile(with: filteredSnapshot)
-        XCTAssertTrue(selectionState.selectedTargets.isEmpty)
-    }
-
-    func testRuntimeGroupTotalsDeduplicateGroupAndMemberSelections() throws {
-        let snapshot = makeRuntimeGroupingSnapshot()
-        let runtimeGroup = try XCTUnwrap(snapshot.runtimeGroups.first(where: { $0.displayName == "NPM Dev" }))
-        let memberStableKey = try XCTUnwrap(runtimeGroup.memberStableKeys.first)
-
-        var selectionState = SelectionState()
-        selectionState.replace(with: [
-            .group(kind: .runtime, groupID: runtimeGroup.groupId),
-            .process(memberStableKey)
-        ])
-
-        let memberStableKeysByTarget: [SelectionTarget: Set<String>] = [
-            .group(kind: .runtime, groupID: runtimeGroup.groupId): Set(runtimeGroup.memberStableKeys),
-            .process(memberStableKey): Set([memberStableKey])
-        ]
-        let totals = SelectionTotalsCalculator().totals(
-            selectionState: selectionState,
-            snapshot: snapshot,
-            visibleTargets: Set(memberStableKeysByTarget.keys),
-            memberStableKeysByTarget: memberStableKeysByTarget
-        )
-
-        let expectedFootprint = ByteCountFormatter.string(
-            fromByteCount: runtimeGroup.inclusiveMetrics.footprintBytes ?? 0,
-            countStyle: .memory
-        )
-        XCTAssertEqual(totals.selectedCount, 2)
-        XCTAssertEqual(totals.footprint, .value(expectedFootprint))
-    }
-
-    func testRuntimeGroupModeIsEnabled() {
-        XCTAssertTrue(SidebarViewMode.runtimeGroups.isEnabled)
-    }
 
     func testRulesCoordinatorHandlesTriggersConservativelyAndLogsAuditEntries() throws {
         let start = Date(timeIntervalSince1970: 13_000)
@@ -520,121 +317,6 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
         return presentation.visibleFlatRows(from: presentation.allFlatRows(from: snapshot))
     }
 
-    private func makeRuntimeGroupingSnapshot() -> AppSnapshot {
-        let analyzer = RuntimeProcessAnalyzer()
-        let inferrer = ProjectRootInferrer()
-        let analyses = Dictionary(uniqueKeysWithValues: RuntimeNamingSpecimenCatalog.phase4.map { specimen in
-            (
-                specimen.process.identity.stableKey,
-                analyzer.analyze(
-                    process: specimen.process,
-                    launchContext: specimen.launchContext,
-                    projectRootInferrer: inferrer
-                )
-            )
-        })
-        let enrichedProcesses = RuntimeNamingSpecimenCatalog.phase4.map { specimen in
-            (analyses[specimen.process.identity.stableKey] ?? analyzer.analyze(process: specimen.process))
-                .applying(to: specimen.process)
-        }
-        let runtimeGroups = RuntimeGroupingStrategy().groups(
-            for: enrichedProcesses,
-            analysesByStableKey: analyses
-        )
-
-        return DefaultSnapshotBuilder().buildSnapshot(
-            timestamp: Date(timeIntervalSince1970: 12_000),
-            processes: enrichedProcesses,
-            groups: runtimeGroups,
-            systemMetrics: SystemMetrics()
-        )
-    }
-
-    private func makeOutlineRow(
-        nodeID: String,
-        displayName: String,
-        pid: Int32,
-        footprintBytes: Int64
-    ) -> OutlineRowModel {
-        OutlineRowModel(
-            nodeID: nodeID,
-            target: .process(nodeID),
-            displayName: displayName,
-            subtitle: "PID \(pid)",
-            bundleIdentifier: nil,
-            pid: pid,
-            iconLookupPath: nil,
-            cpuPercent: nil,
-            footprintBytes: footprintBytes,
-            residentBytes: nil,
-            diskReadBytes: nil,
-            diskWriteBytes: nil,
-            memberStableKeys: [nodeID],
-            exclusiveMetrics: nil,
-            explanationText: nil,
-            children: []
-        )
-    }
-
-    private func makeExpandableOutlineTree() -> OutlineRowModel {
-        OutlineRowModel(
-            nodeID: "root",
-            target: .process("root"),
-            displayName: "Root",
-            subtitle: "PID 1",
-            bundleIdentifier: nil,
-            pid: 1,
-            iconLookupPath: nil,
-            cpuPercent: nil,
-            footprintBytes: 3_072,
-            residentBytes: nil,
-            diskReadBytes: nil,
-            diskWriteBytes: nil,
-            memberStableKeys: ["root", "child", "grandchild"],
-            exclusiveMetrics: nil,
-            explanationText: nil,
-            children: [
-                OutlineRowModel(
-                    nodeID: "child",
-                    target: .process("child"),
-                    displayName: "Child",
-                    subtitle: "PID 2",
-                    bundleIdentifier: nil,
-                    pid: 2,
-                    iconLookupPath: nil,
-                    cpuPercent: nil,
-                    footprintBytes: 2_048,
-                    residentBytes: nil,
-                    diskReadBytes: nil,
-                    diskWriteBytes: nil,
-                    memberStableKeys: ["child", "grandchild"],
-                    exclusiveMetrics: nil,
-                    explanationText: nil,
-                    children: [
-                        OutlineRowModel(
-                            nodeID: "grandchild",
-                            target: .process("grandchild"),
-                            displayName: "Grandchild",
-                            subtitle: "PID 3",
-                            bundleIdentifier: nil,
-                            pid: 3,
-                            iconLookupPath: nil,
-                            cpuPercent: nil,
-                            footprintBytes: 1_024,
-                            residentBytes: nil,
-                            diskReadBytes: nil,
-                            diskWriteBytes: nil,
-                            memberStableKeys: ["grandchild"],
-                            exclusiveMetrics: nil,
-                            explanationText: nil,
-                            children: []
-                        )
-                    ]
-                )
-            ]
-        )
-    }
-
     // MARK: - Phase 6 Selection Hardening Tests
 
     func testSelectionReconcileRemovesStaleTargets() {
@@ -655,31 +337,22 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
             metrics: ProcessMetrics(footprintBytes: 300),
             presentation: ProcessPresentation(displayName: "C")
         )
-        let group = GroupSnapshot(
-            groupId: "test-group",
-            groupKind: .application,
-            displayName: "Test Group",
-            memberIdentities: [processA.identity, processB.identity],
-            inclusiveMetrics: ProcessMetrics(footprintBytes: 300)
-        )
-
         let snapshotWithAll = builder.buildSnapshot(
             timestamp: baseTime,
             processes: [processA, processB, processC],
-            groups: [group],
+            groups: [],
             systemMetrics: SystemMetrics()
         )
 
         var selection = SelectionState()
         selection.replace(with: [
             .process(processA.identity.stableKey),
-            .process(processB.identity.stableKey),
-            .group(kind: .application, groupID: "test-group")
+            .process(processB.identity.stableKey)
         ])
-        XCTAssertEqual(selection.selectedTargets.count, 3)
+        XCTAssertEqual(selection.selectedTargets.count, 2)
 
         selection.reconcile(with: snapshotWithAll)
-        XCTAssertEqual(selection.selectedTargets.count, 3)
+        XCTAssertEqual(selection.selectedTargets.count, 2)
 
         let snapshotWithoutB = builder.buildSnapshot(
             timestamp: baseTime.addingTimeInterval(1),
@@ -692,7 +365,6 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
         XCTAssertEqual(selection.selectedTargets.count, 1)
         XCTAssertTrue(selection.selectedTargets.contains(.process(processA.identity.stableKey)))
         XCTAssertFalse(selection.selectedTargets.contains(.process(processB.identity.stableKey)))
-        XCTAssertFalse(selection.selectedTargets.contains(.group(kind: .application, groupID: "test-group")))
     }
 
     func testSelectionStressUnderRapidChurn() {
