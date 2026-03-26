@@ -33,6 +33,7 @@
 		8E2121599F02457C01C1983F /* libMonitorBridge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EB89776DE12BE8601D7C360 /* libMonitorBridge.a */; };
 		994C3926EEDB43E26391B89E /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64C997E1B76907B681002C32 /* Cocoa.framework */; };
 		9CC760F247B3B0541C116B1C /* MonitorSnapshotBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAEB71A16BF66D7368945780 /* MonitorSnapshotBuilderTests.swift */; };
+		A1B2C3D4E5F60718A9B0C1D2 /* RuntimeAnalysisNodeNamingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2C1B0A9180706F5E4D3C2B1 /* RuntimeAnalysisNodeNamingTests.swift */; };
 		B18CE958948A292F3FA9D7B6 /* libMonitorCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EBA199D7F4C8A9CF62157D3 /* libMonitorCore.a */; };
 		C43D86122502EEF2BDA6EE64 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64C997E1B76907B681002C32 /* Cocoa.framework */; };
 		C5617370B44B6B19BD26F723 /* libMonitorCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5EBA199D7F4C8A9CF62157D3 /* libMonitorCore.a */; };
@@ -151,6 +152,7 @@
 		9F9D2643A66F382F32136A74 /* libMonitorFixtures.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMonitorFixtures.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		A5CA78AEA38A9F89521AA23C /* MonitorSkeletonTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorSkeletonTests.swift; sourceTree = "<group>"; };
 		AAEB71A16BF66D7368945780 /* MonitorSnapshotBuilderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorSnapshotBuilderTests.swift; sourceTree = "<group>"; };
+		D2C1B0A9180706F5E4D3C2B1 /* RuntimeAnalysisNodeNamingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RuntimeAnalysisNodeNamingTests.swift; sourceTree = "<group>"; };
 		AF95B252BFF122352D31E5E6 /* WorkspaceAppMetadataCacheTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkspaceAppMetadataCacheTests.swift; sourceTree = "<group>"; };
 		D3A0FA532F198523A3C33150 /* MonitorFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorFixtures.swift; sourceTree = "<group>"; };
 		DDA3C8961A0241D4665497FE /* MonitorBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MonitorBridge.swift; sourceTree = "<group>"; };
@@ -338,6 +340,7 @@
 				4246009DB965289DD6DCFAC6 /* MonitorBridgeCollectionTests.swift */,
 				AF95B252BFF122352D31E5E6 /* WorkspaceAppMetadataCacheTests.swift */,
 				AAEB71A16BF66D7368945780 /* MonitorSnapshotBuilderTests.swift */,
+				D2C1B0A9180706F5E4D3C2B1 /* RuntimeAnalysisNodeNamingTests.swift */,
 			);
 			name = MonitorTests;
 			path = MonitorTests;
@@ -627,6 +630,7 @@
 				6753C8F1AF96FF2132E073A5 /* MonitorBridgeCollectionTests.swift in Sources */,
 				8540643C8DFF2DDED0356379 /* WorkspaceAppMetadataCacheTests.swift in Sources */,
 				9CC760F247B3B0541C116B1C /* MonitorSnapshotBuilderTests.swift in Sources */,
+				A1B2C3D4E5F60718A9B0C1D2 /* RuntimeAnalysisNodeNamingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

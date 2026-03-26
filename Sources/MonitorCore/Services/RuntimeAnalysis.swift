@@ -919,6 +919,40 @@ public struct RuntimeProcessAnalyzer: Sendable {
         let projectDisplayName = projectRoot.map { humanizeIdentifier($0.projectName) }
         let projectAnchor = projectRoot.map(projectRootAnchor)
 
+        if let binStub = detectNodeBinStub(arguments: runtimeContext.arguments, commandLine: runtimeContext.commandLine) {
+            let subcommand = nodeBinStubSubcommand(arguments: runtimeContext.arguments, binStubPath: binStub.binStubPath)
+            let displayName = binStubDisplayName(match: binStub, subcommand: subcommand, projectDisplayName: projectDisplayName)
+
+            hints.append("bin-stub")
+            if binStub.toolName.lowercased().contains("mcp") || binStub.source == .claudeExtension {
+                hints.append("mcp")
+            }
+
+            let subtitle: String?
+            switch binStub.source {
+            case .claudeExtension, .npxCache:
+                subtitle = binStub.binStubPath
+            case .projectNodeModules:
+                subtitle = projectRoot?.rootPath ?? binStub.binStubPath
+            }
+
+            return makeFallbackAnalysis(
+                process: process,
+                runtimeKind: .node,
+                displayName: displayName,
+                subtitle: subtitle,
+                confidence: .high,
+                projectName: projectRoot?.projectName,
+                groupHints: hints,
+                groupAnchor: projectAnchor ?? RuntimeGroupAnchor(
+                    kind: .scriptPath,
+                    identifier: standardizedPath(binStub.binStubPath),
+                    displayName: displayName,
+                    explanation: "Grouped by Node bin stub path \(standardizedPath(binStub.binStubPath))."
+                )
+            )
+        }
+
         if let wrapper {
             hints.append(wrapper.rawValue)
             let wrapperScriptName = nodeWrapperScriptName(wrapper: wrapper, arguments: runtimeContext.arguments)
@@ -1378,6 +1412,119 @@ private func wrapperDisplayName(
     return wrapperName
 }
 
+// MARK: - Node bin stub detection
+
+private struct NodeBinStubMatch {
+    var toolName: String
+    var binStubPath: String
+    var source: NodeBinStubSource
+}
+
+private enum NodeBinStubSource {
+    case claudeExtension
+    case npxCache
+    case projectNodeModules
+}
+
+private func detectNodeBinStub(arguments: [String], commandLine: String?) -> NodeBinStubMatch? {
+    // Claude Extension paths contain spaces ("Application Support", "Claude Extensions")
+    // that get split by the shell parser, so check the raw command line first.
+    if let commandLine, let range = commandLine.range(of: "/Claude Extensions/") {
+        let afterExtensions = commandLine[range.upperBound...]
+        let extensionId = String(afterExtensions.prefix(while: { $0 != "/" }))
+        if !extensionId.isEmpty {
+            let toolName = claudeExtensionToolName(from: extensionId)
+            return NodeBinStubMatch(toolName: toolName, binStubPath: commandLine, source: .claudeExtension)
+        }
+    }
+
+    for argument in arguments.dropFirst() {
+        if argument.hasPrefix("-") { continue }
+        if isNodeRuntimeExecutableArgument(argument) { continue }
+
+        if argument.contains("/_npx/"), argument.contains("/node_modules/") {
+            if let toolName = extractNpxToolName(from: argument) {
+                return NodeBinStubMatch(toolName: toolName, binStubPath: argument, source: .npxCache)
+            }
+        }
+
+        if let range = argument.range(of: "/node_modules/.bin/") {
+            let toolName = String(argument[range.upperBound...])
+            if !toolName.isEmpty, !toolName.contains("/") {
+                return NodeBinStubMatch(toolName: toolName, binStubPath: argument, source: .projectNodeModules)
+            }
+        }
+    }
+    return nil
+}
+
+private func claudeExtensionToolName(from extensionId: String) -> String {
+    guard extensionId.hasPrefix("ant.dir.") else {
+        return extensionId
+    }
+    let withoutPrefix = String(extensionId.dropFirst("ant.dir.".count))
+    let segments = withoutPrefix.split(separator: ".")
+    guard segments.count >= 3 else {
+        return segments.last.map(String.init) ?? extensionId
+    }
+    return segments.dropFirst(2).joined(separator: "-")
+}
+
+private func extractNpxToolName(from path: String) -> String? {
+    if let binRange = path.range(of: "/node_modules/.bin/") {
+        let toolName = String(path[binRange.upperBound...])
+        if !toolName.isEmpty, !toolName.contains("/") {
+            return toolName
+        }
+    }
+
+    if let nmRange = path.range(of: "/node_modules/") {
+        let afterNM = path[nmRange.upperBound...]
+        let packageName = String(afterNM.prefix(while: { $0 != "/" }))
+        if !packageName.isEmpty, packageName != ".bin", !packageName.hasPrefix("@") {
+            return packageName
+        }
+        if packageName.hasPrefix("@") {
+            let rest = afterNM.dropFirst(packageName.count)
+            if rest.hasPrefix("/") {
+                let scopedName = String(rest.dropFirst().prefix(while: { $0 != "/" }))
+                if !scopedName.isEmpty {
+                    return scopedName
+                }
+            }
+        }
+    }
+    return nil
+}
+
+private func nodeBinStubSubcommand(arguments: [String], binStubPath: String) -> String? {
+    guard let stubIndex = arguments.firstIndex(of: binStubPath) else { return nil }
+    let nextIndex = stubIndex + 1
+    guard arguments.indices.contains(nextIndex) else { return nil }
+    let candidate = arguments[nextIndex]
+    if candidate.hasPrefix("-") { return nil }
+    let knownSubcommands = Set(["dev", "build", "start", "serve", "preview", "generate", "test", "lint"])
+    return knownSubcommands.contains(candidate.lowercased()) ? candidate : nil
+}
+
+private func binStubDisplayName(
+    match: NodeBinStubMatch,
+    subcommand: String?,
+    projectDisplayName: String?
+) -> String {
+    var name = humanizeIdentifier(match.toolName)
+
+    if match.source == .claudeExtension, !name.uppercased().hasSuffix("MCP") {
+        name += " MCP"
+    }
+
+    if let subcommand, match.source == .projectNodeModules {
+        name += " \(humanizeIdentifier(subcommand))"
+    }
+
+    return name
+}
+
 private func preferredScriptDisplayName(
     scriptPath: String,
     projectDisplayName: String?
@@ -1600,13 +1747,18 @@ private func humanizeIdentifier(_ value: String) -> String {
         "api": "API",
         "cli": "CLI",
         "cpu": "CPU",
+        "devtools": "Devtools",
+        "esbuild": "esbuild",
         "gpu": "GPU",
         "gradle": "Gradle",
         "java": "Java",
         "jar": "Jar",
         "main": "Main",
+        "mcp": "MCP",
         "node": "Node",
         "npm": "NPM",
+        "nuxt": "Nuxt",
+        "pdf": "PDF",
         "pnpm": "PNPM",
         "python": "Python",
         "repo": "Repo",
