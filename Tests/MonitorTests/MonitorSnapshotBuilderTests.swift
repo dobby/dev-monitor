@@ -263,7 +263,7 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
     }
 
     func testProjectRootInferrerFindsMarkersAndFallbacksAcrossPhase4Specimens() throws {
-        let inferrer = ProjectRootInferrer()
+        let inferrer = phase4ProjectRootInferrer()
 
         let nodeSpecimen = try XCTUnwrap(RuntimeNamingSpecimenCatalog.phase4.first(where: { $0.id == "node-script" }))
         let nodeInference = try XCTUnwrap(
@@ -296,7 +296,7 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
 
     func testRuntimeProcessAnalyzerMatchesPhase4Specimens() {
         let analyzer = RuntimeProcessAnalyzer()
-        let inferrer = ProjectRootInferrer()
+        let inferrer = phase4ProjectRootInferrer()
 
         for specimen in RuntimeNamingSpecimenCatalog.phase4 {
             let analysis = analyzer.analyze(
@@ -370,7 +370,7 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
 
     func testRuntimeGroupingStrategyBuildsProjectAnchoredGroups() throws {
         let analyzer = RuntimeProcessAnalyzer()
-        let inferrer = ProjectRootInferrer()
+        let inferrer = phase4ProjectRootInferrer()
         let analyses = Dictionary(uniqueKeysWithValues: RuntimeNamingSpecimenCatalog.phase4.map { specimen in
             (
                 specimen.process.identity.stableKey,
@@ -651,6 +651,281 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
         XCTAssertEqual(entries.map(\.requestedAction), [.notify, .notify])
     }
 
+    // MARK: - Phase 6 Race/Churn Hardening Tests
+
+    func testDiffWithEmptySnapshotsDoesNotCrash() {
+        let baseTime = Date(timeIntervalSince1970: 20_000)
+        let builder = DefaultSnapshotBuilder()
+        let empty = builder.buildSnapshot(
+            timestamp: baseTime,
+            processes: [],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+        let withProcess = builder.buildSnapshot(
+            timestamp: baseTime.addingTimeInterval(1),
+            processes: [makeProcess(pid: 1, start: baseTime, footprint: 100)],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        let diffFromEmpty = withProcess.diff(from: empty)
+        XCTAssertEqual(diffFromEmpty.added.count, 1)
+        XCTAssertEqual(diffFromEmpty.removed.count, 0)
+
+        let diffToEmpty = empty.diff(from: withProcess)
+        XCTAssertEqual(diffToEmpty.added.count, 0)
+        XCTAssertEqual(diffToEmpty.removed.count, 1)
+
+        let diffBothEmpty = empty.diff(from: empty)
+        XCTAssertEqual(diffBothEmpty.added.count, 0)
+        XCTAssertEqual(diffBothEmpty.removed.count, 0)
+        XCTAssertEqual(diffBothEmpty.metricsChanged.count, 0)
+    }
+
+    func testParentTreeHandlesMissingParentGracefully() {
+        let start = Date(timeIntervalSince1970: 21_000)
+        let orphanWithBadParent = makeProcess(pid: 50, start: start, ppid: 9999, footprint: 100, name: "OrphanChild")
+        let normalRoot = makeProcess(pid: 60, start: start.addingTimeInterval(1), ppid: 1, footprint: 200, name: "Normal")
+
+        let forest = ParentTreeBuilder().buildForest(from: [orphanWithBadParent, normalRoot])
+
+        XCTAssertEqual(forest.count, 2)
+        let orphanNode = forest.first(where: { $0.process.identity.pid == 50 })
+        XCTAssertNotNil(orphanNode)
+        XCTAssertEqual(orphanNode?.disposition, .orphanRoot)
+        XCTAssertTrue(orphanNode?.children.isEmpty ?? false)
+    }
+
+    func testApplicationGroupingWithStaleParentDoesNotCrash() {
+        let start = Date(timeIntervalSince1970: 22_000)
+        let processWithMissingParent = makeAnchoredProcess(
+            pid: 70,
+            start: start,
+            ppid: 8888,
+            executablePath: "/Applications/SomeApp.app/Contents/MacOS/SomeApp",
+            basename: "SomeApp",
+            bundleIdentifier: "com.example.someapp",
+            displayName: "SomeApp",
+            runtimeKind: .app
+        )
+
+        let groups = ApplicationGroupingStrategy().groups(for: [processWithMissingParent])
+        XCTAssertFalse(groups.isEmpty)
+        XCTAssertEqual(groups.first?.memberStableKeys, [processWithMissingParent.identity.stableKey])
+    }
+
+    func testRuntimeAnalyzerHandlesUnavailableLaunchContext() {
+        let analyzer = RuntimeProcessAnalyzer()
+        let process = ProcessSnapshot(
+            identity: ProcessIdentity(
+                pid: 80,
+                startTime: Date(timeIntervalSince1970: 23_000),
+                uid: 501,
+                ppid: 1,
+                pgid: 80,
+                sessionId: 80,
+                executablePath: "/usr/bin/java",
+                basename: "java"
+            ),
+            presentation: ProcessPresentation(displayName: "java")
+        )
+
+        let analysisWithNilContext = analyzer.analyze(process: process, launchContext: nil)
+        XCTAssertEqual(analysisWithNilContext.runtimeKind, .java)
+
+        let analysisWithUnavailableContext = analyzer.analyze(
+            process: process,
+            launchContext: ProcessLaunchContext(
+                commandLine: .unavailable(.exited),
+                currentWorkingDirectory: .unavailable(.exited)
+            )
+        )
+        XCTAssertEqual(analysisWithUnavailableContext.runtimeKind, .java)
+        XCTAssertLessThanOrEqual(analysisWithUnavailableContext.namingConfidence.value, NamingConfidence.low.value)
+    }
+
+    func testHighChurnProcessTurnover() {
+        let baseTime = Date(timeIntervalSince1970: 24_000)
+        let builder = DefaultSnapshotBuilder()
+
+        func makeChurnBatch(offset: Int, count: Int, time: Date) -> [ProcessSnapshot] {
+            (0..<count).map { i in
+                let pid = Int32(offset + i)
+                return makeProcess(
+                    pid: pid,
+                    start: time.addingTimeInterval(Double(offset + i)),
+                    ppid: 1,
+                    footprint: Int64((offset + i) * 100),
+                    name: "churn-\(offset + i)"
+                )
+            }
+        }
+
+        var currentProcesses = makeChurnBatch(offset: 1000, count: 200, time: baseTime)
+        var previousSnapshot = builder.buildSnapshot(
+            timestamp: baseTime,
+            processes: currentProcesses,
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        for iteration in 0..<100 {
+            let removeCount = 50
+            let addOffset = 2000 + iteration * removeCount
+            let time = baseTime.addingTimeInterval(Double(iteration + 1))
+
+            currentProcesses.removeFirst(removeCount)
+            currentProcesses.append(contentsOf: makeChurnBatch(offset: addOffset, count: removeCount, time: time))
+
+            let currentSnapshot = builder.buildSnapshot(
+                timestamp: time,
+                processes: currentProcesses,
+                groups: [],
+                systemMetrics: SystemMetrics()
+            )
+
+            let diff = currentSnapshot.diff(from: previousSnapshot)
+            XCTAssertEqual(diff.added.count, removeCount, "Iteration \(iteration)")
+            XCTAssertEqual(diff.removed.count, removeCount, "Iteration \(iteration)")
+
+            let forest = ParentTreeBuilder().buildForest(from: currentProcesses)
+            XCTAssertEqual(forest.count, currentProcesses.count, "Iteration \(iteration)")
+
+            let groups = ApplicationGroupingStrategy().groups(for: currentProcesses)
+            XCTAssertEqual(groups.count, currentProcesses.count, "Iteration \(iteration)")
+
+            previousSnapshot = currentSnapshot
+        }
+    }
+
+    // MARK: - Phase 6 Watch List and Snapshot History Tests
+
+    func testWatchListAddRemoveAndReconcile() {
+        let baseTime = Date(timeIntervalSince1970: 28_000)
+        let builder = DefaultSnapshotBuilder()
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+
+        var watchList = WatchList()
+        XCTAssertTrue(watchList.isEmpty)
+
+        watchList.watch(stableKey: p1.identity.stableKey)
+        watchList.watch(stableKey: p2.identity.stableKey)
+        XCTAssertTrue(watchList.isWatched(stableKey: p1.identity.stableKey))
+        XCTAssertTrue(watchList.isWatched(stableKey: p2.identity.stableKey))
+        XCTAssertEqual(watchList.watchedStableKeys.count, 2)
+
+        watchList.unwatch(stableKey: p1.identity.stableKey)
+        XCTAssertFalse(watchList.isWatched(stableKey: p1.identity.stableKey))
+        XCTAssertTrue(watchList.isWatched(stableKey: p2.identity.stableKey))
+
+        let snapshotWithoutP2 = builder.buildSnapshot(
+            timestamp: baseTime.addingTimeInterval(2),
+            processes: [p1],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+        watchList.reconcile(with: snapshotWithoutP2)
+        XCTAssertTrue(watchList.isEmpty)
+    }
+
+    func testSnapshotHistoryBufferPushAndAccess() {
+        let baseTime = Date(timeIntervalSince1970: 29_000)
+        let builder = DefaultSnapshotBuilder()
+
+        var buffer = SnapshotHistoryBuffer(capacity: 3)
+        XCTAssertNil(buffer.oldest)
+        XCTAssertNil(buffer.newest)
+        XCTAssertEqual(buffer.count, 0)
+
+        let s1 = builder.buildSnapshot(timestamp: baseTime, processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s1"]))
+        buffer.push(s1)
+        XCTAssertEqual(buffer.count, 1)
+        XCTAssertEqual(buffer.oldest?.systemMetrics.notes, ["s1"])
+        XCTAssertEqual(buffer.newest?.systemMetrics.notes, ["s1"])
+
+        let s2 = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(1), processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s2"]))
+        buffer.push(s2)
+        XCTAssertEqual(buffer.count, 2)
+        XCTAssertEqual(buffer.oldest?.systemMetrics.notes, ["s1"])
+        XCTAssertEqual(buffer.newest?.systemMetrics.notes, ["s2"])
+
+        let s3 = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(2), processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s3"]))
+        buffer.push(s3)
+        XCTAssertEqual(buffer.count, 3)
+
+        let s4 = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(3), processes: [], groups: [], systemMetrics: SystemMetrics(notes: ["s4"]))
+        buffer.push(s4)
+        XCTAssertEqual(buffer.count, 3)
+        XCTAssertEqual(buffer.oldest?.systemMetrics.notes, ["s2"])
+        XCTAssertEqual(buffer.newest?.systemMetrics.notes, ["s4"])
+    }
+
+    func testSnapshotHistoryBufferDiffFromOldest() {
+        let baseTime = Date(timeIntervalSince1970: 30_000)
+        let builder = DefaultSnapshotBuilder()
+
+        var buffer = SnapshotHistoryBuffer(capacity: 10)
+        XCTAssertNil(buffer.diffFromOldest())
+
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        buffer.push(builder.buildSnapshot(timestamp: baseTime, processes: [p1], groups: [], systemMetrics: SystemMetrics()))
+        XCTAssertNil(buffer.diffFromOldest())
+
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+        let p1Updated = makeProcess(pid: 1, start: baseTime, footprint: 500)
+        buffer.push(builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(1), processes: [p1Updated, p2], groups: [], systemMetrics: SystemMetrics()))
+
+        let diff = buffer.diffFromOldest()
+        XCTAssertNotNil(diff)
+        XCTAssertEqual(diff?.added.count, 1)
+        XCTAssertEqual(diff?.removed.count, 0)
+        XCTAssertEqual(diff?.metricsChanged.count, 1)
+    }
+
+    func testAppSnapshotDiffBiggestGrowthRanking() {
+        let baseTime = Date(timeIntervalSince1970: 31_000)
+        let builder = DefaultSnapshotBuilder()
+
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+        let p3 = makeProcess(pid: 3, start: baseTime.addingTimeInterval(2), footprint: 300)
+
+        let p1Grown = makeProcess(pid: 1, start: baseTime, footprint: 150)
+        let p2Grown = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 900)
+        let p3Grown = makeProcess(pid: 3, start: baseTime.addingTimeInterval(2), footprint: 500)
+
+        let previous = builder.buildSnapshot(timestamp: baseTime, processes: [p1, p2, p3], groups: [], systemMetrics: SystemMetrics())
+        let current = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(3), processes: [p1Grown, p2Grown, p3Grown], groups: [], systemMetrics: SystemMetrics())
+
+        let diff = current.diff(from: previous)
+        let ranked = diff.biggestFootprintGrowth
+        XCTAssertEqual(ranked.count, 3)
+        XCTAssertEqual(ranked[0].stableKey, p2.identity.stableKey)
+        XCTAssertEqual(ranked[1].stableKey, p3.identity.stableKey)
+        XCTAssertEqual(ranked[2].stableKey, p1.identity.stableKey)
+    }
+
+    func testDiffMetricsChangedOnlyIncludesActualChanges() {
+        let baseTime = Date(timeIntervalSince1970: 27_000)
+        let builder = DefaultSnapshotBuilder()
+
+        let p1 = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2 = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 200)
+        let p1Same = makeProcess(pid: 1, start: baseTime, footprint: 100)
+        let p2Changed = makeProcess(pid: 2, start: baseTime.addingTimeInterval(1), footprint: 999)
+
+        let previous = builder.buildSnapshot(timestamp: baseTime, processes: [p1, p2], groups: [], systemMetrics: SystemMetrics())
+        let current = builder.buildSnapshot(timestamp: baseTime.addingTimeInterval(2), processes: [p1Same, p2Changed], groups: [], systemMetrics: SystemMetrics())
+
+        let diff = current.diff(from: previous)
+        XCTAssertEqual(diff.added.count, 0)
+        XCTAssertEqual(diff.removed.count, 0)
+        XCTAssertEqual(diff.metricsChanged.count, 1)
+        XCTAssertEqual(diff.metricsChanged.first?.current.footprintBytes, 999)
+    }
+
     private func makeProcess(
         pid: Int32,
         start: Date,
@@ -744,6 +1019,117 @@ final class MonitorSnapshotBuilderTests: XCTestCase {
             XCTFail("Expected working directory to be available in the specimen.")
             return ""
         }
+    }
+
+    private func phase4ProjectRootInferrer() -> ProjectRootInferrer {
+        let workingDirectories = Set(RuntimeNamingSpecimenCatalog.phase4.map { availableWorkingDirectory(in: $0.launchContext) })
+        let packageJSONDirectories = Set(["node-script", "npm-dev", "pnpm-repo"])
+        let gradleSettingsDirectories = Set(["gradle-daemon", "spring-boot"])
+
+        let packageJSONPaths = Set(
+            workingDirectories
+                .filter { path in
+                    packageJSONDirectories.contains(URL(fileURLWithPath: path).lastPathComponent)
+                }
+                .map { NSString.path(withComponents: [$0, "package.json"]) }
+        )
+        let workspacePaths = Set(
+            workingDirectories
+                .filter { URL(fileURLWithPath: $0).lastPathComponent == "pnpm-repo" }
+                .map { NSString.path(withComponents: [$0, "pnpm-workspace.yaml"]) }
+        )
+        let gradleSettingsPaths = Set(
+            workingDirectories
+                .filter { path in
+                    gradleSettingsDirectories.contains(URL(fileURLWithPath: path).lastPathComponent)
+                }
+                .map { NSString.path(withComponents: [$0, "settings.gradle.kts"]) }
+        )
+
+        return ProjectRootInferrer(
+            pathStatusResolver: { rawPath in
+                let path = URL(fileURLWithPath: rawPath).standardized.path
+                if workingDirectories.contains(path) {
+                    return ProjectRootPathStatus(exists: true, isDirectory: true)
+                }
+                if packageJSONPaths.contains(path) || workspacePaths.contains(path) || gradleSettingsPaths.contains(path) {
+                    return ProjectRootPathStatus(exists: true, isDirectory: false)
+                }
+                return ProjectRootPathStatus(exists: false, isDirectory: false)
+            }
+        )
+    }
+
+    // MARK: - Phase 6 Task 4: Diagnostics Export
+
+    func testDiagnosticsExporterCreatesAllFiles() throws {
+        let start = Date()
+        var processes: [ProcessSnapshot] = []
+        for i in 0..<5 {
+            let p = makeProcess(pid: Int32(100 + i), start: start, footprint: Int64(1_000_000 * (i + 1)), name: "proc-\(i)")
+            processes.append(p)
+        }
+        let builder = DefaultSnapshotBuilder()
+        let snapshot = builder.buildSnapshot(
+            timestamp: start,
+            processes: processes,
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        let rules = [KillRule(matcher: .exactName("proc-0"), action: .notify)]
+        let entry = ActionAuditEntry(
+            timestamp: start,
+            source: "test",
+            ruleID: nil,
+            ruleName: "test-rule",
+            trigger: nil,
+            targetStableKey: processes[0].identity.stableKey,
+            targetPID: 100,
+            targetDisplayName: "proc-0",
+            requestedAction: .notify,
+            result: .executed,
+            detail: "Test audit entry"
+        )
+        let audit = [entry]
+        var watchList = WatchList()
+        watchList.watch(stableKey: processes[0].identity.stableKey)
+
+        let environment = DiagnosticsEnvironmentSummary(
+            macOSVersion: "15.0",
+            processCount: 5,
+            thermalState: "nominal",
+            memoryPressureState: "normal",
+            appUptime: 120.0
+        )
+
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("diagnostics-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        try DiagnosticsExporter.export(
+            snapshot: snapshot,
+            rules: rules,
+            auditEntries: audit,
+            watchList: watchList,
+            diff: nil,
+            environment: environment,
+            to: tmpDir
+        )
+
+        let expectedFiles = ["snapshot.json", "rules.json", "audit-log.json", "watch-list.json", "environment.json"]
+        for file in expectedFiles {
+            let fileURL = tmpDir.appendingPathComponent(file)
+            XCTAssertTrue(
+                FileManager.default.fileExists(atPath: fileURL.path),
+                "Expected \(file) to exist in diagnostics bundle"
+            )
+            let data = try Data(contentsOf: fileURL)
+            XCTAssertTrue(data.count > 2, "\(file) should contain valid JSON data")
+        }
+
+        // snapshot-diff.json should NOT exist since we passed nil
+        XCTAssertFalse(FileManager.default.fileExists(atPath: tmpDir.appendingPathComponent("snapshot-diff.json").path))
     }
 }
 

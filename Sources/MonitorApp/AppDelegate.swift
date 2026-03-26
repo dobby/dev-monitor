@@ -510,6 +510,8 @@ final class LiveSnapshotFeed: SnapshotFeed, @unchecked Sendable {
     private var timer: DispatchSourceTimer?
     private var previousCPUSample: CPUSampleState?
     private var isSampling = false
+    private var isAppFrontmost = true
+    var prioritizedStableKeys: Set<String> = []
 
     @MainActor
     private var pendingOutput: LiveSnapshotOutput?
@@ -566,6 +568,25 @@ final class LiveSnapshotFeed: SnapshotFeed, @unchecked Sendable {
         }
     }
 
+    func setForegroundMode(_ isForeground: Bool) {
+        sampleQueue.async { [weak self] in
+            guard let self, self.isAppFrontmost != isForeground else { return }
+            self.isAppFrontmost = isForeground
+
+            guard self.timer != nil else { return }
+            self.timer?.cancel()
+
+            let interval = isForeground ? self.sampleInterval : self.sampleInterval * 3
+            let newTimer = DispatchSource.makeTimerSource(queue: self.sampleQueue)
+            newTimer.schedule(deadline: .now() + (isForeground ? 0 : interval), repeating: interval)
+            newTimer.setEventHandler { [weak self] in
+                self?.performSampleCycle()
+            }
+            self.timer = newTimer
+            newTimer.resume()
+        }
+    }
+
     private func performSampleCycle() {
         guard !isSampling else {
             return
@@ -585,6 +606,7 @@ final class LiveSnapshotFeed: SnapshotFeed, @unchecked Sendable {
             )
             previousCPUSample = cpuResult.nextState
 
+            let capturedPrioritizedKeys = prioritizedStableKeys
             Task { @MainActor [weak self] in
                 guard let self else {
                     return
@@ -596,7 +618,8 @@ final class LiveSnapshotFeed: SnapshotFeed, @unchecked Sendable {
                     metadataCache: metadataCache,
                     runtimeEnrichmentCoordinator: runtimeEnrichmentCoordinator,
                     systemTriggerSnapshot: await systemTriggerSnapshotProvider(),
-                    phaseNote: "phase-4 live snapshot"
+                    phaseNote: "phase-4 live snapshot",
+                    prioritizedStableKeys: capturedPrioritizedKeys
                 )
                 publish(output)
             }
@@ -674,7 +697,7 @@ final class RuntimeEnrichmentCoordinator: @unchecked Sendable {
         self.warmLimit = max(warmLimit, 1)
     }
 
-    func apply(to processes: [ProcessSnapshot]) -> RuntimeEnrichmentOutput {
+    func apply(to processes: [ProcessSnapshot], prioritizedStableKeys: Set<String> = []) -> RuntimeEnrichmentOutput {
         pruneCaches(retaining: Set(processes.map { $0.identity.stableKey }))
 
         lock.lock()
@@ -695,6 +718,11 @@ final class RuntimeEnrichmentCoordinator: @unchecked Sendable {
 
         let warmCandidates = processes
             .sorted { lhs, rhs in
+                let leftPrioritized = prioritizedStableKeys.contains(lhs.identity.stableKey)
+                let rightPrioritized = prioritizedStableKeys.contains(rhs.identity.stableKey)
+                if leftPrioritized != rightPrioritized {
+                    return leftPrioritized
+                }
                 let leftFootprint = lhs.metrics.footprintBytes ?? .min
                 let rightFootprint = rhs.metrics.footprintBytes ?? .min
                 if leftFootprint != rightFootprint {
@@ -853,6 +881,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemTriggerMonitor.start()
         rulesCoordinator.load()
 
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(appDidBecomeActive),
+            name: NSWorkspace.didActivateApplicationNotification,
+            object: nil
+        )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(appDidDeactivate),
+            name: NSWorkspace.didDeactivateApplicationNotification,
+            object: nil
+        )
+
         do {
             let inventory = try BridgeProcessSampler().sampleInventory()
             let hostCounters = try BridgeProcessSampler().sampleHostCPUCounters()
@@ -908,8 +949,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 initialOutput: initialOutput,
                 snapshotFeed: snapshotFeed,
                 launchContextProvider: launchContextProvider,
-                rulesCoordinator: rulesCoordinator,
-                initialMode: launchConfiguration.initialViewMode
+                rulesCoordinator: rulesCoordinator
             )
             controller.showWindow(nil)
             windowController = controller
@@ -944,8 +984,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 initialOutput: fallbackOutput,
                 snapshotFeed: snapshotFeed,
                 launchContextProvider: launchContextProvider,
-                rulesCoordinator: rulesCoordinator,
-                initialMode: launchConfiguration.initialViewMode
+                rulesCoordinator: rulesCoordinator
             )
             controller.showWindow(nil)
             windowController = controller
@@ -965,6 +1004,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = notification
         snapshotFeed?.stop()
         systemTriggerMonitor.stop()
+    }
+
+    @objc
+    private func appDidBecomeActive(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              app.processIdentifier == ProcessInfo.processInfo.processIdentifier else {
+            return
+        }
+        (snapshotFeed as? LiveSnapshotFeed)?.setForegroundMode(true)
+    }
+
+    @objc
+    private func appDidDeactivate(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              app.processIdentifier == ProcessInfo.processInfo.processIdentifier else {
+            return
+        }
+        (snapshotFeed as? LiveSnapshotFeed)?.setForegroundMode(false)
     }
 
     private func writeProcessDump(_ inventory: BridgeProcessInventory, to path: String) throws {
@@ -1155,6 +1212,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try? FileManager.default.removeItem(at: stagingDirectoryURL)
     }
 
+    private func writePhase6Artifacts(
+        to directory: String,
+        using controller: PlaceholderWindowController
+    ) throws {
+        let directoryURL = URL(fileURLWithPath: directory)
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+
+        let vc = controller.contentViewController as? PlaceholderViewController
+
+        // Export screenshot of process list
+        controller.window?.displayIfNeeded()
+        try controller.exportWindowPNG(to: directoryURL.appendingPathComponent("p6-process-list.png").path)
+
+        // Export diagnostics bundle
+        let diagnosticsDir = directoryURL.appendingPathComponent("p6-t4-diagnostics-sample")
+        try vc?.writeDiagnosticsBundle(to: diagnosticsDir.path)
+    }
+
     private func makePhase5ArtifactSnapshot() -> AppSnapshot {
         let analyzer = RuntimeProcessAnalyzer()
         let inferrer = ProjectRootInferrer()
@@ -1321,6 +1396,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard
             launchConfiguration.exportUIScreenshotPath != nil
                 || launchConfiguration.exportPhase5GoldensDirectory != nil
+                || launchConfiguration.exportDiagnosticsPath != nil
+                || launchConfiguration.exportPhase6GoldensDirectory != nil
         else {
             return
         }
@@ -1332,6 +1409,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 if let exportDirectory = self.launchConfiguration.exportPhase5GoldensDirectory {
                     try self.writePhase5Artifacts(
+                        to: exportDirectory,
+                        using: controller
+                    )
+                }
+                if let diagnosticsPath = self.launchConfiguration.exportDiagnosticsPath {
+                    try (controller.contentViewController as? PlaceholderViewController)?
+                        .writeDiagnosticsBundle(to: diagnosticsPath)
+                }
+                if let exportDirectory = self.launchConfiguration.exportPhase6GoldensDirectory {
+                    try self.writePhase6Artifacts(
                         to: exportDirectory,
                         using: controller
                     )
@@ -1351,7 +1438,9 @@ struct LaunchConfiguration {
     var exportPhase3GoldensDirectory: String?
     var exportPhase4GoldensDirectory: String?
     var exportPhase5GoldensDirectory: String?
-    var initialViewMode: SidebarViewMode = .flat
+    var exportDiagnosticsPath: String?
+    var exportPhase6GoldensDirectory: String?
+    // initialViewMode removed — flat-only list with sidebar filters
 
     static func fromCommandLine(arguments: [String] = CommandLine.arguments) -> LaunchConfiguration {
         var configuration = LaunchConfiguration()
@@ -1389,11 +1478,19 @@ struct LaunchConfiguration {
                 if index < arguments.count {
                     configuration.exportPhase5GoldensDirectory = arguments[index]
                 }
-            case "--initial-view-mode":
+            case "--export-diagnostics":
                 index += 1
                 if index < arguments.count {
-                    configuration.initialViewMode = SidebarViewMode(commandLineValue: arguments[index]) ?? .flat
+                    configuration.exportDiagnosticsPath = arguments[index]
                 }
+            case "--export-phase6-goldens":
+                index += 1
+                if index < arguments.count {
+                    configuration.exportPhase6GoldensDirectory = arguments[index]
+                }
+            case "--initial-view-mode":
+                index += 1
+                // Flag kept for backwards compatibility but no longer used
             default:
                 break
             }
@@ -1418,7 +1515,8 @@ private func buildLiveSnapshotOutput(
     metadataCache: WorkspaceAppMetadataCache,
     runtimeEnrichmentCoordinator: RuntimeEnrichmentCoordinator,
     systemTriggerSnapshot: SystemTriggerSnapshot,
-    phaseNote: String
+    phaseNote: String,
+    prioritizedStableKeys: Set<String> = []
 ) -> LiveSnapshotOutput {
     metadataCache.reconcile(with: processes)
 
@@ -1427,7 +1525,7 @@ private func buildLiveSnapshotOutput(
         process.merging(appMetadata: appMetadataByStableKey[process.identity.stableKey])
     }
     let relatedProcesses = ProcessRelationshipResolver().applying(to: mergedProcesses)
-    let runtimeEnrichment = runtimeEnrichmentCoordinator.apply(to: relatedProcesses)
+    let runtimeEnrichment = runtimeEnrichmentCoordinator.apply(to: relatedProcesses, prioritizedStableKeys: prioritizedStableKeys)
     let applicationGroups = ApplicationGroupingStrategy().groups(for: runtimeEnrichment.processes)
     let groups = applicationGroups + runtimeEnrichment.runtimeGroups
 

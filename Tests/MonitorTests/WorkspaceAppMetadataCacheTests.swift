@@ -159,137 +159,6 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
         XCTAssertFalse(pauseState.hasPendingOutput)
     }
 
-    func testSelectionTotalsDeduplicateOverlappingApplicationGroupAndMemberSelections() {
-        let snapshot = MockSnapshotCatalog.placeholderSnapshot
-        let group = snapshot.applicationGroups[0]
-        let rootStableKey = group.rootIdentity?.stableKey ?? group.memberStableKeys[0]
-
-        var selectionState = SelectionState()
-        selectionState.replace(with: [
-            .group(kind: .application, groupID: group.groupId),
-            .process(rootStableKey)
-        ])
-
-        let memberStableKeysByTarget: [SelectionTarget: Set<String>] = [
-            .group(kind: .application, groupID: group.groupId): Set(group.memberStableKeys),
-            .process(rootStableKey): Set([rootStableKey])
-        ]
-
-        let totals = SelectionTotalsCalculator().totals(
-            selectionState: selectionState,
-            snapshot: snapshot,
-            visibleTargets: Set(memberStableKeysByTarget.keys),
-            memberStableKeysByTarget: memberStableKeysByTarget
-        )
-
-        XCTAssertEqual(totals.selectedCount, 2)
-        XCTAssertEqual(totals.footprint, .value("224 MB"))
-        XCTAssertEqual(totals.cpu, .value("1.8%"))
-    }
-
-    func testHierarchicalSearchRetainsAncestorChain() throws {
-        let root = OutlineRowModel(
-            nodeID: "root",
-            target: .process("root"),
-            displayName: "Browser",
-            subtitle: "PID 1",
-            bundleIdentifier: "com.example.browser",
-            pid: 1,
-            iconLookupPath: nil,
-            cpuPercent: 12,
-            footprintBytes: 4_096,
-            residentBytes: 2_048,
-            diskReadBytes: nil,
-            diskWriteBytes: nil,
-            memberStableKeys: ["root", "child"],
-            exclusiveMetrics: nil,
-            explanationText: nil,
-            children: [
-                OutlineRowModel(
-                    nodeID: "child",
-                    target: .process("child"),
-                    displayName: "Browser Helper",
-                    subtitle: "renderer",
-                    bundleIdentifier: nil,
-                    pid: 2,
-                    iconLookupPath: nil,
-                    cpuPercent: 4,
-                    footprintBytes: 2_048,
-                    residentBytes: 1_024,
-                    diskReadBytes: nil,
-                    diskWriteBytes: nil,
-                    memberStableKeys: ["child"],
-                    exclusiveMetrics: nil,
-                    explanationText: nil,
-                    children: []
-                )
-            ]
-        )
-
-        var presentation = ProcessListPresentationState()
-        presentation.searchQuery = "renderer"
-
-        let visibleRows = presentation.visibleOutlineRows(from: [root])
-        let visibleRoot = try XCTUnwrap(visibleRows.first)
-
-        XCTAssertEqual(visibleRows.count, 1)
-        XCTAssertEqual(visibleRoot.displayName, "Browser")
-        XCTAssertEqual(visibleRoot.children.map(\.displayName), ["Browser Helper"])
-    }
-
-    func testRuntimeGroupSelectionsPersistAndDropWhenGroupDisappears() throws {
-        let snapshot = makeRuntimeGroupingSnapshot()
-        let runtimeGroup = try XCTUnwrap(snapshot.runtimeGroups.first(where: { $0.displayName == "NPM Dev" }))
-        let runtimeTarget = SelectionTarget.group(kind: .runtime, groupID: runtimeGroup.groupId)
-
-        var selectionState = SelectionState()
-        selectionState.replace(with: [runtimeTarget])
-        selectionState.reconcile(with: snapshot)
-        XCTAssertEqual(selectionState.selectedTargets, Set([runtimeTarget]))
-
-        let filteredSnapshot = DefaultSnapshotBuilder().buildSnapshot(
-            timestamp: snapshot.timestamp.addingTimeInterval(1),
-            processes: snapshot.sortedProcesses.filter { !runtimeGroup.memberStableKeys.contains($0.identity.stableKey) },
-            groups: snapshot.runtimeGroups.filter { $0.groupId != runtimeGroup.groupId },
-            systemMetrics: SystemMetrics()
-        )
-        selectionState.reconcile(with: filteredSnapshot)
-        XCTAssertTrue(selectionState.selectedTargets.isEmpty)
-    }
-
-    func testRuntimeGroupTotalsDeduplicateGroupAndMemberSelections() throws {
-        let snapshot = makeRuntimeGroupingSnapshot()
-        let runtimeGroup = try XCTUnwrap(snapshot.runtimeGroups.first(where: { $0.displayName == "NPM Dev" }))
-        let memberStableKey = try XCTUnwrap(runtimeGroup.memberStableKeys.first)
-
-        var selectionState = SelectionState()
-        selectionState.replace(with: [
-            .group(kind: .runtime, groupID: runtimeGroup.groupId),
-            .process(memberStableKey)
-        ])
-
-        let memberStableKeysByTarget: [SelectionTarget: Set<String>] = [
-            .group(kind: .runtime, groupID: runtimeGroup.groupId): Set(runtimeGroup.memberStableKeys),
-            .process(memberStableKey): Set([memberStableKey])
-        ]
-        let totals = SelectionTotalsCalculator().totals(
-            selectionState: selectionState,
-            snapshot: snapshot,
-            visibleTargets: Set(memberStableKeysByTarget.keys),
-            memberStableKeysByTarget: memberStableKeysByTarget
-        )
-
-        let expectedFootprint = ByteCountFormatter.string(
-            fromByteCount: runtimeGroup.inclusiveMetrics.footprintBytes ?? 0,
-            countStyle: .memory
-        )
-        XCTAssertEqual(totals.selectedCount, 2)
-        XCTAssertEqual(totals.footprint, .value(expectedFootprint))
-    }
-
-    func testRuntimeGroupModeIsEnabled() {
-        XCTAssertTrue(SidebarViewMode.runtimeGroups.isEnabled)
-    }
 
     func testRulesCoordinatorHandlesTriggersConservativelyAndLogsAuditEntries() throws {
         let start = Date(timeIntervalSince1970: 13_000)
@@ -448,34 +317,101 @@ final class WorkspaceAppMetadataCacheTests: XCTestCase {
         return presentation.visibleFlatRows(from: presentation.allFlatRows(from: snapshot))
     }
 
-    private func makeRuntimeGroupingSnapshot() -> AppSnapshot {
-        let analyzer = RuntimeProcessAnalyzer()
-        let inferrer = ProjectRootInferrer()
-        let analyses = Dictionary(uniqueKeysWithValues: RuntimeNamingSpecimenCatalog.phase4.map { specimen in
-            (
-                specimen.process.identity.stableKey,
-                analyzer.analyze(
-                    process: specimen.process,
-                    launchContext: specimen.launchContext,
-                    projectRootInferrer: inferrer
-                )
-            )
-        })
-        let enrichedProcesses = RuntimeNamingSpecimenCatalog.phase4.map { specimen in
-            (analyses[specimen.process.identity.stableKey] ?? analyzer.analyze(process: specimen.process))
-                .applying(to: specimen.process)
-        }
-        let runtimeGroups = RuntimeGroupingStrategy().groups(
-            for: enrichedProcesses,
-            analysesByStableKey: analyses
-        )
+    // MARK: - Phase 6 Selection Hardening Tests
 
-        return DefaultSnapshotBuilder().buildSnapshot(
-            timestamp: Date(timeIntervalSince1970: 12_000),
-            processes: enrichedProcesses,
-            groups: runtimeGroups,
+    func testSelectionReconcileRemovesStaleTargets() {
+        let baseTime = Date(timeIntervalSince1970: 40_000)
+        let builder = DefaultSnapshotBuilder()
+        let processA = ProcessSnapshot(
+            identity: ProcessIdentity(pid: 10, startTime: baseTime, uid: 501, ppid: 1, pgid: 10, sessionId: 10, executablePath: "/usr/bin/a", basename: "a"),
+            metrics: ProcessMetrics(footprintBytes: 100),
+            presentation: ProcessPresentation(displayName: "A")
+        )
+        let processB = ProcessSnapshot(
+            identity: ProcessIdentity(pid: 20, startTime: baseTime, uid: 501, ppid: 1, pgid: 20, sessionId: 20, executablePath: "/usr/bin/b", basename: "b"),
+            metrics: ProcessMetrics(footprintBytes: 200),
+            presentation: ProcessPresentation(displayName: "B")
+        )
+        let processC = ProcessSnapshot(
+            identity: ProcessIdentity(pid: 30, startTime: baseTime, uid: 501, ppid: 1, pgid: 30, sessionId: 30, executablePath: "/usr/bin/c", basename: "c"),
+            metrics: ProcessMetrics(footprintBytes: 300),
+            presentation: ProcessPresentation(displayName: "C")
+        )
+        let snapshotWithAll = builder.buildSnapshot(
+            timestamp: baseTime,
+            processes: [processA, processB, processC],
+            groups: [],
             systemMetrics: SystemMetrics()
         )
+
+        var selection = SelectionState()
+        selection.replace(with: [
+            .process(processA.identity.stableKey),
+            .process(processB.identity.stableKey)
+        ])
+        XCTAssertEqual(selection.selectedTargets.count, 2)
+
+        selection.reconcile(with: snapshotWithAll)
+        XCTAssertEqual(selection.selectedTargets.count, 2)
+
+        let snapshotWithoutB = builder.buildSnapshot(
+            timestamp: baseTime.addingTimeInterval(1),
+            processes: [processA, processC],
+            groups: [],
+            systemMetrics: SystemMetrics()
+        )
+
+        selection.reconcile(with: snapshotWithoutB)
+        XCTAssertEqual(selection.selectedTargets.count, 1)
+        XCTAssertTrue(selection.selectedTargets.contains(.process(processA.identity.stableKey)))
+        XCTAssertFalse(selection.selectedTargets.contains(.process(processB.identity.stableKey)))
+    }
+
+    func testSelectionStressUnderRapidChurn() {
+        let baseTime = Date(timeIntervalSince1970: 41_000)
+        let builder = DefaultSnapshotBuilder()
+
+        for round in 0..<50 {
+            let time = baseTime.addingTimeInterval(Double(round))
+            let processes = (0..<20).map { i -> ProcessSnapshot in
+                let pid = Int32(round * 20 + i)
+                return ProcessSnapshot(
+                    identity: ProcessIdentity(pid: pid, startTime: time.addingTimeInterval(Double(i)), uid: 501, ppid: 1, pgid: pid, sessionId: pid, executablePath: "/usr/bin/s-\(pid)", basename: "s-\(pid)"),
+                    metrics: ProcessMetrics(footprintBytes: Int64(i * 100)),
+                    presentation: ProcessPresentation(displayName: "s-\(pid)")
+                )
+            }
+            let snapshot = builder.buildSnapshot(
+                timestamp: time,
+                processes: processes,
+                groups: [],
+                systemMetrics: SystemMetrics()
+            )
+
+            var selection = SelectionState()
+            let visibleTargets = Set(processes.map { SelectionTarget.process($0.identity.stableKey) })
+            let selectedSubset = Set(processes.prefix(5).map { SelectionTarget.process($0.identity.stableKey) })
+            selection.applyVisibleSelection(selectedSubset, visibleTargets: visibleTargets)
+            XCTAssertEqual(selection.selectedTargets.count, 5, "Round \(round)")
+
+            let nextProcesses = Array(processes.dropFirst(10))
+            let nextSnapshot = builder.buildSnapshot(
+                timestamp: time.addingTimeInterval(0.5),
+                processes: nextProcesses,
+                groups: [],
+                systemMetrics: SystemMetrics()
+            )
+            selection.reconcile(with: nextSnapshot)
+
+            for target in selection.selectedTargets {
+                if case let .process(stableKey) = target {
+                    XCTAssertTrue(
+                        nextSnapshot.sortedProcesses.contains(where: { $0.identity.stableKey == stableKey }),
+                        "Round \(round): selection contains stale key \(stableKey)"
+                    )
+                }
+            }
+        }
     }
 }
 
